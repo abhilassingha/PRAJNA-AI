@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS datasets (
     digest TEXT NOT NULL, content BLOB NOT NULL, created TEXT NOT NULL,
     UNIQUE(project, digest)
 );
+CREATE TABLE IF NOT EXISTS privacy_runs (
+    dataset TEXT PRIMARY KEY REFERENCES datasets(id) ON DELETE CASCADE,
+    created TEXT NOT NULL, plan TEXT NOT NULL, secret BLOB NOT NULL,
+    identifiers INTEGER NOT NULL
+);
 """
 
 
@@ -64,9 +69,16 @@ class Store:
                     "SELECT id,project,name,kind,info,size,created FROM datasets ORDER BY created DESC"
                 )
             ]
+            runs = [
+                dict(row)
+                for row in db.execute(
+                    "SELECT dataset,created,identifiers FROM privacy_runs ORDER BY created DESC"
+                )
+            ]
         usage = shutil.disk_usage(self.path.parent)
         return {
             "projects": projects,
+            "runs": runs,
             "datasets": datasets,
             "free": usage.free,
             "total": usage.total,

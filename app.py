@@ -1,11 +1,13 @@
 """Streamlit entry point for the local, single-user PRAJÑA workspace."""
 
+import base64
 import os
 import sqlite3
 from pathlib import Path
 
 import streamlit as st
 
+from prajna.privacy.service import privacy_request
 from prajna.store import Store
 from prajna.validation import Invalid
 
@@ -28,7 +30,27 @@ def handle_command():
     command = st.session_state.workspace.command
     reply = {"token": command.get("token") if isinstance(command, dict) else None}
     try:
-        reply["id"] = Store(DB).execute(command)
+        action = command.get("action") if isinstance(command, dict) else None
+        # Only keep unfinished downloads in this browser session. Each frame stays
+        # below the Streamlit message limit even for wide JSON exports.
+        remainder = st.session_state.pop("download", None)
+        if action in ("profile", "protect"):
+            reply["privacy"] = privacy_request(Store(DB), command)
+        elif action in ("exportPrivacy", "morePrivacy"):
+            if action == "exportPrivacy":
+                payload = privacy_request(Store(DB), command)
+                offset = 0
+            elif remainder:
+                payload, offset = remainder
+            else:
+                raise Invalid("The download expired. Start again.")
+            end = offset + 3 * 1024**2
+            reply["chunk"] = base64.b64encode(payload[offset:end]).decode()
+            reply["more"] = end < len(payload)
+            if reply["more"]:
+                st.session_state.download = (payload, end)
+        else:
+            reply["id"] = Store(DB).execute(command)
     except Invalid as error:
         reply["error"] = str(error)
     except (OSError, sqlite3.Error, ValueError):
@@ -47,7 +69,7 @@ except (OSError, sqlite3.Error, ValueError):
 workspace = st.components.v2.component(
     "prajna_workspace",
     js=(ROOT / "ui/workspace.js").read_text(),
-    css=(ROOT / "ui/style.css").read_text(),
+    css=(ROOT / "ui/style.css").read_text() + (ROOT / "ui/privacy.css").read_text(),
 )
 workspace(
     key="workspace",
@@ -55,6 +77,7 @@ workspace(
     data={
         **data,
         "reply": st.session_state.get("reply"),
+        "privacyDemo": (ROOT / "samples/privacy-demo.csv").read_text(),
         "sample": (ROOT / "samples/synthetic.csv").read_text(),
     },
 )

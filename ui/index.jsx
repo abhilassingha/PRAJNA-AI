@@ -1,3 +1,4 @@
+import { Privacy, Reports, finishDownload } from "./privacy";
 import { render } from "preact";
 import { useState, useEffect, useRef } from "preact/hooks";
 import {
@@ -108,9 +109,7 @@ function Module({ page, data, go }) {
         <Empty icon={Icon} title={"Planned · Milestone " + (milestone || 6)}>
           {formats
             ? "No runs yet. This engine is not available for analysis."
-            : page === "Reports"
-              ? "Report generation is not available yet."
-              : "No model runtime or weights installed. AI is unavailable offline."}
+            : "No model runtime or weights installed. AI is unavailable offline."}
         </Empty>
       </section>
       {formats && (
@@ -167,10 +166,16 @@ function App({ data, trigger }) {
     toggle(false);
     main.current.scrollTop = 0;
   }
-  function send(command) {
+  function send(command, complete) {
     if (busy) return;
     const token = Date.now() + "-" + Math.random();
-    pending({ token, action: command.action });
+    pending({
+      token,
+      action: command.action,
+      complete,
+      format: command.format,
+      chunks: [],
+    });
     fail("");
     trigger("command", { ...command, token });
   }
@@ -199,6 +204,23 @@ function App({ data, trigger }) {
       return;
     }
     const { action } = busy;
+    if (r.chunk) {
+      const chunks = [
+        ...busy.chunks,
+        Uint8Array.from(atob(r.chunk), (c) => c.charCodeAt(0)),
+      ];
+      if (r.more) {
+        const token = Date.now() + "-" + Math.random();
+        pending({ ...busy, chunks, token });
+        trigger("command", { action: "morePrivacy", token });
+      } else finishDownload(chunks, busy.format);
+      return;
+    }
+    if (r.privacy) {
+      busy.complete(r.privacy);
+      if (action === "protect") notify("Privacy assessment saved");
+      return;
+    }
     if (action === "create" || action === "upload") go("Workspaces", r.id);
     if (action === "deleteProject") go("Workspaces");
     show("");
@@ -311,6 +333,10 @@ function App({ data, trigger }) {
               <Projects {...actions} />
             ) : page === "Data Import" ? (
               <Import {...actions} />
+            ) : page === "Privacy Engine" ? (
+              <Privacy {...actions} key={selected || "privacy"} />
+            ) : page === "Reports" ? (
+              <Reports {...actions} />
             ) : page === "Settings" ? (
               <>
                 <h1>Settings</h1>
@@ -431,7 +457,11 @@ function App({ data, trigger }) {
       {busy && !modal && (
         <div class="loading" role="status">
           <LoaderCircle class="spin" />
-          Saving…
+          {{
+            profile: "Profiling dataset…",
+            protect: "Assessing privacy…",
+            exportPrivacy: "Preparing download…",
+          }[busy.action] || "Saving…"}
         </div>
       )}
       {toast && (

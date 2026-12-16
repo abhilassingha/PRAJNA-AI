@@ -1,0 +1,11 @@
+patient_name,patient_id,email,age,zip_code,diagnosis,bmi
+Demo A,SYN01,a@example.invalid,21,04301,Alpha,22.1
+Demo B,SYN02,b@example.invalid,22,04302,Beta,24.5
+Demo C,SYN03,c@example.invalid,24,04303,Alpha,21.8
+Demo D,SYN04,d@example.invalid,28,04304,Beta,26.3
+Demo E,SYN05,e@example.invalid,31,50211,Alpha,20.5
+Demo F,SYN06,f@example.invalid,33,50213,Gamma,24.7
+Demo G,SYN07,g@example.invalid,34,50214,Gamma,23.1
+Demo H,SYN08,h@example.invalid,36,50216,Beta,27.2
+Demo I,SYN09,i@example.invalid,41,60901,Beta,21.6
+Demo J,SYN10,j@example.invalid,44,60904,Gamma,

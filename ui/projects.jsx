@@ -76,7 +76,9 @@ export function Projects({ data, selected, go, create, remove }) {
       </div>
       <p>
         Created {date(project.created)} ·{" "}
-        {bytes(files.reduce((s, f) => s + f.size, 0))} stored · No engine runs
+        {bytes(files.reduce((s, f) => s + f.size, 0))} stored ·{" "}
+        {data.runs.filter((r) => files.some((f) => f.id === r.dataset)).length}{" "}
+        privacy assessments
       </p>
       <section class="panel">
         <h3>
@@ -97,6 +99,11 @@ export function Projects({ data, selected, go, create, remove }) {
                   · {date(f.created)}
                 </small>
               </div>
+              {["CSV", "JSON"].includes(f.kind) && (
+                <button class="link" onClick={() => go("Privacy Engine", f.id)}>
+                  Open privacy
+                </button>
+              )}
               <span class="green validated">
                 <CheckCircle2 size={15} />
                 Validated
@@ -257,6 +264,19 @@ export function Import({ data, selected, send, busy, error, resetError }) {
             <Download />
             Download sample CSV
           </a>
+          <div>
+            <a
+              class="link"
+              href={
+                "data:text/csv;charset=utf-8," +
+                encodeURIComponent(data.privacyDemo)
+              }
+              download="privacy-demo.csv"
+            >
+              <Download />
+              Download privacy demo CSV
+            </a>
+          </div>
         </aside>
       </div>
     </>

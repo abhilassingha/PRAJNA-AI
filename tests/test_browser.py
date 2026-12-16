@@ -171,3 +171,96 @@ def test_drag_drop_new_project(page):
     page.get_by_text("Delete project", exact=True).click()
     page.get_by_text("Delete", exact=True).click()
     expect(page.locator("h1")).to_have_text("Workspaces")
+
+
+def test_privacy_end_to_end(page):
+    import csv
+    import json
+
+    from pypdf import PdfReader
+
+    def click(text):
+        page.get_by_text(text, exact=True).click()
+
+    click("Import data")
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Privacy demo")
+    page.locator("input[type=file]").set_input_files(ROOT / "samples/privacy-demo.csv")
+    click("Import dataset")
+    click("Open privacy")
+    click("Reveal first rows")
+    expect(page.locator(".privacy")).to_contain_text("Demo A")
+    click("Review columns")
+    expect(page.get_by_label("Classification for email")).to_have_value("Direct")
+    page.get_by_label("Target k").fill("1")
+    click("Run assessment")
+    expect(page.get_by_role("alert")).to_contain_text("whole target")
+    page.get_by_label("Target k").fill("3")
+    page.get_by_label("Remove groups smaller than k").check()
+    click("Run assessment")
+    expect(page.locator(".pstats b")).to_have_text(["4", "100.0%", "8", "2", "0"])
+    expect(page.locator(".privacy")).to_contain_text("0.25")
+    page.locator(".riskrows summary").click()
+    expect(page.locator(".riskrows tbody tr")).to_have_count(10)
+    click("Export results")
+    expect(page.get_by_text("Download CSV")).to_be_disabled()
+    page.locator(".ack input").check()
+    files = {}
+    for fmt in ["CSV", "JSON", "PDF"]:
+        with page.expect_download() as download:
+            click("Download " + fmt)
+        files[fmt] = download.value.path()
+    with files["CSV"].open(encoding="utf-8-sig") as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 8 and rows[0]["zip_code"] == "043"
+    assert "email" not in rows[0] and "patient_name" not in rows[0]
+    assert json.loads(files["JSON"].read_bytes()) == rows
+    assert "Privacy assessment" in PdfReader(files["PDF"]).pages[0].extract_text()
+    page.reload()
+    expect(page.locator(".metric strong")).to_have_text(["1", "10", "30", "0", "—"])
+    expect(page.locator(".pair")).to_contain_text("Privacy assessment")
+    click("Reports")
+    page.locator(".panel .row").click()
+    expect(page.locator(".pstats b")).to_have_text(["4", "100.0%", "8", "2", "0"])
+    page.locator(".steps button").nth(1).click()
+    page.get_by_label("Classification for bmi").select_option("Direct")
+    expect(page.locator(".steps button").last).to_be_disabled()
+    click("Run assessment")
+    expect(page.locator(".compare").first).to_be_visible()
+    click("Overview")
+    expect(page.locator(".metric strong")).to_have_text(["1", "10", "39", "0", "—"])
+    page.locator(".pair .panel").first.locator(".row").first.click()
+    click("Delete project")
+    click("Delete")
+    expect(page.locator("h1")).to_have_text("Workspaces")
+    click("Overview")
+    expect(page.locator(".metric strong")).to_have_text(["0", "0", "0", "0", "—"])
+
+
+def test_json_review_and_multiframe_download(page):
+    import json
+
+    page.get_by_text("Import data", exact=True).click()
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("JSON project")
+    rows = [{"city": "Demo", "custom": "a" * 68000}] * 48
+    page.locator("input[type=file]").set_input_files(
+        {
+            "name": "demo.json",
+            "mimeType": "application/json",
+            "buffer": json.dumps(rows).encode(),
+        }
+    )
+    page.get_by_text("Import dataset", exact=True).click()
+    page.get_by_text("Open privacy", exact=True).click()
+    page.set_viewport_size({"width": 820, "height": 1180})
+    page.get_by_text("Review columns", exact=True).click()
+    expect(page.get_by_text("Run assessment")).to_be_disabled()
+    page.get_by_label("Classification for custom").select_option("Sensitive")
+    page.get_by_text("Run assessment").click()
+    expect(page.locator(".notice")).to_contain_text("Duplicate rows")
+    page.get_by_text("Export results").click()
+    page.locator(".ack input").check()
+    with page.expect_download(timeout=15000) as download:
+        page.get_by_text("Download JSON").click()
+    assert json.loads(download.value.path().read_bytes()) == rows

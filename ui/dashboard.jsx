@@ -55,7 +55,18 @@ export function ProjectRow({ project: p, datasets, go }) {
     </button>
   );
 }
-function Metrics() {
+function Metrics({ data }) {
+  const processed = new Set(data.runs.map((r) => r.dataset));
+  const counts = [
+    processed.size,
+    data.datasets.reduce(
+      (n, d) => n + (processed.has(d.id) ? d.info.rows : 0),
+      0,
+    ),
+    data.runs.reduce((n, r) => n + r.identifiers, 0),
+    0,
+    "—",
+  ];
   return (
     <div class="metrics panel">
       {[
@@ -68,14 +79,20 @@ function Metrics() {
         <div
           class={"metric " + tone}
           title={
-            i === 4 ? "No quality checks yet" : "Imports are not engine runs."
+            [
+              "Distinct datasets with a saved assessment",
+              "Original rows across assessed datasets",
+              "Non-empty direct identifier cells in the latest assessments",
+              "No image processing yet",
+              "No quality checks yet",
+            ][i]
           }
         >
           <div>
             <Icon size={18} />
             {name}
           </div>
-          <strong>{i === 4 ? "—" : "0"}</strong>
+          <strong>{counts[i].toLocaleString()}</strong>
         </div>
       ))}
     </div>
@@ -133,6 +150,11 @@ export function System({ data }) {
 export default function Dashboard({ data, go, create }) {
   const { projects, datasets } = data;
   const events = [
+    ...data.runs.map((r) => ({
+      ...r,
+      title: "Privacy assessment",
+      name: datasets.find((d) => d.id === r.dataset)?.name,
+    })),
     ...projects.map((p) => ({ ...p, title: "Project created", project: p.id })),
     ...datasets.map((d) => ({ ...d, title: "Dataset imported" })),
   ]
@@ -165,7 +187,7 @@ export default function Dashboard({ data, go, create }) {
           </div>
         </div>
       </section>
-      <Metrics />
+      <Metrics data={data} />
       <h2>Intelligence engines</h2>
       <div class="engines">
         {engines.map(({ name, icon: Icon, description, tone }, i) => (
@@ -177,8 +199,15 @@ export default function Dashboard({ data, go, create }) {
             <strong>{name}</strong>
             <p>{description}</p>
             <div class="foot">
-              <span class="status" title="No runs yet">
-                Planned
+              <span
+                class={i === 0 ? "status live" : "status"}
+                title={
+                  i === 0 && data.runs.length
+                    ? date(data.runs[0].created)
+                    : "No runs yet"
+                }
+              >
+                {i === 0 ? "Ready" : "Planned"}
               </span>
               <span>
                 Open workspace <ArrowRight size={14} />
@@ -215,7 +244,14 @@ export default function Dashboard({ data, go, create }) {
           </h3>
           {events.length ? (
             events.map((e) => (
-              <button class="row" onClick={() => go("Workspaces", e.project)}>
+              <button
+                class="row"
+                onClick={() =>
+                  e.dataset
+                    ? go("Privacy Engine", e.dataset)
+                    : go("Workspaces", e.project)
+                }
+              >
                 <CircleCheck class="green" />
                 <div>
                   <strong>{e.title}</strong>
