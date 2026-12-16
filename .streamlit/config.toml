@@ -1,0 +1,17 @@
+[server]
+address = "127.0.0.1"
+enableStaticServing = true
+maxMessageSize = 12
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "dark"
+backgroundColor = "#101827"
+primaryColor = "#C8A96B"
