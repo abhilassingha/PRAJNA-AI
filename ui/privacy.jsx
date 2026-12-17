@@ -49,7 +49,7 @@ const roleLabels = {
 const datasetLabel = (data, d) =>
   data.projects.find((p) => p.id === d.project)?.name + " / " + d.name;
 
-export function finishDownload(chunks, fmt) {
+export function finishDownload(chunks, fmt, base = "prajna-privacy") {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob(chunks, {
@@ -60,7 +60,7 @@ export function finishDownload(chunks, fmt) {
       }[fmt],
     }),
   );
-  link.download = "prajna-privacy." + fmt;
+  link.download = base + "." + fmt;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }

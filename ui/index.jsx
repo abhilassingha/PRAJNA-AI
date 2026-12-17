@@ -1,3 +1,4 @@
+import Refinery, { ResearchReports } from "./refinery";
 import Vision from "./vision";
 import Clinical from "./clinical";
 import { Privacy, Reports, finishDownload } from "./privacy";
@@ -172,6 +173,7 @@ function App({ data, trigger }) {
       action: command.action,
       complete,
       format: command.format,
+      refinery: command.action === "refExport",
       chunks: [],
     });
     fail("");
@@ -221,7 +223,18 @@ function App({ data, trigger }) {
         const token = Date.now() + "-" + Math.random();
         pending({ ...busy, chunks, token });
         trigger("command", { action: "morePrivacy", token });
+      } else if (busy.refinery) {
+        const ext = ["clean-csv", "train", "test"].includes(busy.format)
+          ? "csv"
+          : "json";
+        finishDownload(chunks, ext, "prajna-refinery-" + busy.format);
       } else finishDownload(chunks, busy.format);
+      return;
+    }
+    if (r.refinery) {
+      busy.complete?.(r.refinery);
+      if (action === "refApply") notify("Step saved · original preserved");
+      if (action === "refTransfer") notify("Research snapshot created");
       return;
     }
     if (r.vision) {
@@ -365,6 +378,11 @@ function App({ data, trigger }) {
               <Projects {...actions} />
             ) : page === "Data Import" ? (
               <Import {...actions} />
+            ) : page === "Data Refinery" ? (
+              <Refinery
+                {...actions}
+                key={selected?.report || selected || "refinery"}
+              />
             ) : page === "Multimodal Vision" ? (
               <Vision {...actions} key={selected || "vision"} />
             ) : page === "Clinical Intelligence" ? (
@@ -413,7 +431,10 @@ function App({ data, trigger }) {
             ) : page === "Privacy Engine" ? (
               <Privacy {...actions} key={selected || "privacy"} />
             ) : page === "Reports" ? (
-              <Reports {...actions} />
+              <>
+                <Reports {...actions} />
+                <ResearchReports {...actions} />
+              </>
             ) : page === "Settings" ? (
               <>
                 <h1>Settings</h1>
@@ -550,6 +571,10 @@ function App({ data, trigger }) {
             </div>
           ) : (
             {
+              refOpen: "Profiling research table…",
+              refPreview: "Computing preview…",
+              refExport: "Preparing research download…",
+              refOutliers: "Checking distribution…",
               visionPrepare: "Validating image and preparing previews…",
               visionRun: "Running local DenseNet-121…",
               visionMap: "Preparing activation map…",

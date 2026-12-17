@@ -41,7 +41,7 @@ export const engines = [
     icon: Layers3,
     tone: "amber",
     description: "Standardise and prepare datasets for AI training.",
-    formats: ["PNG", "JPG", "JPEG"],
+    formats: ["CSV", "JSON"],
     milestone: 5,
   },
 ];

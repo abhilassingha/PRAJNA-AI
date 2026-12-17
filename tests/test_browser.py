@@ -688,3 +688,148 @@ def test_vision_invalid_file_redacted(page):
     page.get_by_text("Prepare image", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text("Invalid or unsupported image")
     expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
+
+
+def open_refinery(page, project, name, content):
+    page.get_by_text("New project", exact=True).click()
+    page.get_by_label("Project name").fill(project)
+    page.get_by_text("Create project", exact=True).click()
+    page.get_by_text("Import data", exact=True).first.click()
+    page.locator("input[type=file]").set_input_files(
+        {"name": name, "mimeType": "text/plain", "buffer": content}
+    )
+    page.get_by_text("Import dataset", exact=True).click()
+    page.get_by_text("Open refinery", exact=True).click()
+    expect(page.locator(".refinery .pstats")).to_be_visible()
+
+
+def test_refinery_pipeline_and_reports(page):
+    import json
+
+    open_refinery(
+        page,
+        "Refinery demo",
+        "research.csv",
+        (ROOT / "samples/refinery-demo.csv").read_bytes(),
+    )
+
+    def click(label):
+        page.locator(".refinery").get_by_text(label, exact=True).first.click()
+
+    for width in (1440, 820, 390):
+        page.set_viewport_size({"width": width, "height": 960})
+        expect(page.locator(".r-grid")).to_be_visible()
+        assert page.locator(".shell main").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    click("Clean")
+    click("Preview change")
+    expect(page.locator(".r-preview")).to_contain_text("11 rows after")
+    click("Cancel preview")
+    expect(page.locator(".pstats")).to_contain_text("12")
+    click("Preview change")
+    click("Confirm and apply")
+    expect(page.locator(".pstats")).to_contain_text("11")
+    click("Harmonise")
+    page.get_by_label("Source column").select_option("site")
+    page.get_by_label("Mapping dictionary").fill("SOUTH => South")
+    page.get_by_label("Mapping source").fill("Demo codebook")
+    page.get_by_label("Dictionary version").fill("v1")
+    click("Preview change")
+    expect(page.locator(".r-preview")).to_contain_text("Unmapped")
+    click("Confirm and apply")
+    expect(page.locator(".r-preview")).to_have_count(0)
+    click("Outliers")
+    page.get_by_label("Source column").select_option("weight_kg")
+    click("Check outliers")
+    expect(page.locator(".r-bars progress")).to_have_count(12)
+    click("Features")
+    page.get_by_label("Source column").select_option("weight_kg")
+    page.get_by_label("Denominator").select_option("height_cm")
+    page.get_by_label("Feature name").fill("mass_ratio")
+    click("Preview change")
+    click("Confirm and apply")
+    expect(page.locator(".r-preview")).to_have_count(0)
+    click("ML preparation")
+    page.get_by_label("Target variable").select_option("outcome")
+    page.get_by_label("Subject field").select_option("subject_id")
+    page.get_by_label("Feature · weight_kg").select_option("numeric")
+    page.get_by_label("Feature · site").select_option("categorical")
+    click("Preview split")
+    expect(page.locator(".r-preview")).to_contain_text(
+        "Overlapping identifier fields · None detected"
+    )
+    assert page.locator(".shell main").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    click("Confirm and apply")
+    expect(page.locator(".r-preview")).to_have_count(0)
+    click("Export")
+    expect(page.get_by_text("Cleaned JSON", exact=True)).to_be_disabled()
+    page.get_by_label("mass_ratio", exact=True).check()
+    page.get_by_label("I reviewed the fields").check()
+    with page.expect_download() as saved:
+        click("Cleaned JSON")
+    rows = json.loads(saved.value.path().read_text())
+    assert len(rows) == 11 and list(rows[0]) == ["mass_ratio"]
+    with page.expect_download() as saved:
+        click("Training CSV")
+    assert saved.value.suggested_filename == "prajna-refinery-train.csv"
+    assert "subject_id" not in saved.value.path().read_text()
+    page.set_viewport_size({"width": 1440, "height": 960})
+    page.get_by_text("Reports", exact=True).first.click()
+    page.get_by_text("Revision 4", exact=True).click()
+    expect(page.locator(".refinery")).to_contain_text("Research readiness · outcome")
+    click("History")
+    expect(page.locator(".refinery")).to_contain_text("4 active steps")
+    click("Preview undo")
+    click("Confirm and apply")
+    expect(page.locator(".refinery")).to_contain_text("3 active steps")
+
+
+def test_refinery_json_error_and_confirmation(page):
+    import json
+
+    raw = json.dumps([{"age": PRIVATE_MARKER}, {"age": "35"}]).encode()
+    open_refinery(page, "Research errors", "demo.json", raw)
+    page.locator(".r-tabs").get_by_text("Clean", exact=True).click()
+    page.get_by_label("Operation", exact=True).select_option("Convert")
+    page.get_by_text("Preview change", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("Expected finite numbers")
+    expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
+    page.get_by_label("Operation", exact=True).select_option("Exclude invalid numbers")
+    page.get_by_text("Preview change", exact=True).click()
+    expect(page.locator(".r-preview")).to_contain_text("Row excluded")
+    page.get_by_text("Confirm and apply", exact=True).click()
+    expect(page.locator(".refinery")).to_contain_text("Revision 1")
+
+
+def test_refinery_clinical_handoff(page):
+    page.get_by_text("Import data", exact=True).click()
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Research handoff")
+    page.locator("input[type=file]").set_input_files(
+        {
+            "name": "cohort.txt",
+            "mimeType": "text/plain",
+            "buffer": b"No cough. Synthetic detail.",
+        }
+    )
+    page.get_by_text("Import dataset", exact=True).click()
+    page.get_by_text("Open clinical", exact=True).click()
+    page.get_by_label("Assertion 1", exact=True).select_option("Positive")
+    page.get_by_text("Save review", exact=True).click()
+    expect(page.locator(".findings")).to_contain_text("Review saved")
+    page.get_by_text("Data Refinery", exact=True).first.click()
+    page.locator(".r-transfer summary").click()
+    option = (
+        page.get_by_label("Reviewed source")
+        .locator("option")
+        .filter(has_text="Research handoff")
+    )
+    page.get_by_label("Reviewed source").select_option(
+        value=option.get_attribute("value")
+    )
+    create = page.get_by_text("Create research snapshot", exact=True)
+    expect(create).to_be_disabled()
+    page.get_by_label("I reviewed this source").check()
+    create.click()
+    expect(page.locator(".refinery")).to_contain_text("Reviewed Clinical mentions")
+    expect(page.locator(".r-grid")).to_contain_text("cough")
+    expect(page.locator(".r-grid")).not_to_contain_text("Synthetic detail")

@@ -9,6 +9,8 @@ import streamlit as st
 
 from prajna.clinical import documents, model, notes, service
 from prajna.privacy.service import privacy_request
+from prajna.refinery import service as refinery
+from prajna.refinery.harmonise import UNITS
 from prajna.store import Store
 from prajna.validation import Invalid
 from prajna.vision import model as vision_model
@@ -38,7 +40,16 @@ def handle_command():
         # Only keep unfinished downloads in this browser session. Each frame stays
         # below the Streamlit message limit even for wide JSON exports.
         remainder = st.session_state.pop("download", None)
-        if action in ("visionPrepare", "visionRun", "visionMap", "visionSearch"):
+        if action in (
+            "refOpen",
+            "refApply",
+            "refPreview",
+            "refTransfer",
+            "refOutliers",
+            "refReference",
+        ):
+            reply["refinery"] = refinery.handle(Store(DB), command, st.session_state)
+        elif action in ("visionPrepare", "visionRun", "visionMap", "visionSearch"):
             reply["vision"] = vision.handle(Store(DB), command, st.session_state)
         elif action in (
             "analyseNote",
@@ -52,8 +63,11 @@ def handle_command():
             reply["clinical"] = service.handle(Store(DB), command, st.session_state)
         elif action in ("profile", "protect"):
             reply["privacy"] = privacy_request(Store(DB), command)
-        elif action in ("exportPrivacy", "morePrivacy"):
-            if action == "exportPrivacy":
+        elif action in ("exportPrivacy", "morePrivacy", "refExport"):
+            if action == "refExport":
+                payload = refinery.handle(Store(DB), command, st.session_state)
+                offset = 0
+            elif action == "exportPrivacy":
                 payload = privacy_request(Store(DB), command)
                 offset = 0
             elif remainder:
@@ -90,13 +104,15 @@ workspace = st.components.v2.component(
     css=(ROOT / "ui/style.css").read_text()
     + (ROOT / "ui/privacy.css").read_text()
     + (ROOT / "ui/clinical.css").read_text()
-    + (ROOT / "ui/vision.css").read_text(),
+    + (ROOT / "ui/vision.css").read_text()
+    + (ROOT / "ui/refinery.css").read_text(),
 )
 workspace(
     key="workspace",
     on_command_change=handle_command,
     data={
         **data,
+        "units": list(UNITS),
         "vision": {
             **vision_model.metadata(),
             "installed": vision_model.WEIGHTS.is_file(),
@@ -109,6 +125,7 @@ workspace(
             "ocr": documents.ocr_available(),
         },
         "reply": st.session_state.get("reply"),
+        "refineryDemo": (ROOT / "samples/refinery-demo.csv").read_text(),
         "privacyDemo": (ROOT / "samples/privacy-demo.csv").read_text(),
         "sample": (ROOT / "samples/synthetic.csv").read_text(),
     },

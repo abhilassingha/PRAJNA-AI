@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from prajna.clinical import knowledge
@@ -72,6 +73,14 @@ def handle(store, cmd, session):
     if action == "visionRun":
         scores, maps = model.infer(frame["pixels"])
         frame["maps"] = maps
+        frame["research"] = {
+            "scored_at": datetime.now(UTC).isoformat(),
+            "model": model.NAME,
+            "release": model.VERSION,
+            "synthetic_phantom": frame["phantom"],
+            "interpretation": "Uncalibrated research scores only",
+            **{"score_" + k.replace(" ", "_"): v for k, v in scores.items()},
+        }
         finding = max(scores, key=scores.get)
         return {
             "scores": scores,

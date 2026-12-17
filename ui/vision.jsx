@@ -9,6 +9,7 @@ import {
   Layers,
   ArrowRight,
 } from "lucide-preact";
+import { Transfer } from "./refinery";
 import Knowledge from "./knowledge";
 
 const warning =
@@ -506,6 +507,7 @@ export default function Vision(props) {
                   </a>
                 )}
               </div>
+              {analysis && <Transfer {...props} visionKey={image.key} />}
             </div>
           </section>
         </div>

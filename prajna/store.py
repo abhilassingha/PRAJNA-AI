@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS privacy_runs (
     created TEXT NOT NULL, plan TEXT NOT NULL, secret BLOB NOT NULL,
     identifiers INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS refinery_steps (
+    dataset TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL, created TEXT NOT NULL, event TEXT NOT NULL,
+    PRIMARY KEY(dataset, revision)
+);
+CREATE TABLE IF NOT EXISTS refinery_sources (
+    dataset TEXT PRIMARY KEY REFERENCES datasets(id) ON DELETE CASCADE,
+    engine TEXT NOT NULL, status TEXT NOT NULL, stamp TEXT NOT NULL
+);
 """
 
 
@@ -71,6 +80,16 @@ class Store:
                 )
             ]
             documents = knowledge.inventory(db)
+            refinery = [
+                dict(r)
+                for r in db.execute(
+                    "SELECT dataset,max(revision) AS revision,max(created) AS created FROM refinery_steps GROUP BY dataset ORDER BY created DESC"
+                )
+            ]
+            reviews = [
+                dict(r)
+                for r in db.execute("SELECT dataset,updated FROM clinical_reviews")
+            ]
             runs = [
                 dict(row)
                 for row in db.execute(
@@ -80,6 +99,8 @@ class Store:
         usage = shutil.disk_usage(self.path.parent)
         return {
             "documents": documents,
+            "refinery": refinery,
+            "reviews": reviews,
             "projects": projects,
             "runs": runs,
             "datasets": datasets,

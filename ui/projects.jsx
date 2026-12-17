@@ -104,6 +104,14 @@ export function Projects({ data, selected, go, create, remove }) {
                   Open privacy
                 </button>
               )}
+              {["CSV", "JSON"].includes(f.kind) && (
+                <button
+                  class="link ref-open"
+                  onClick={() => go("Data Refinery", f.id)}
+                >
+                  Open refinery
+                </button>
+              )}
               {["PNG", "JPG", "JPEG"].includes(f.kind) && (
                 <button
                   class="link"

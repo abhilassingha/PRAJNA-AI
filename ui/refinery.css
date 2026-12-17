@@ -1,0 +1,239 @@
+.refinery {
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.refinery :is(h1, h3) {
+  margin: 0;
+}
+.refinery .actions,
+.r-source,
+.r-tabs,
+.r-check,
+.refinery .between {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.r-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  padding: 20px;
+}
+.r-body > *,
+.r-fields > *,
+.refinery > * {
+  min-width: 0;
+}
+.r-body small {
+  line-height: 1.6;
+  color: var(--muted);
+}
+.r-body small svg {
+  vertical-align: middle;
+  color: var(--gold);
+}
+.r-source label {
+  flex: 1;
+  min-width: min(100%, 250px);
+}
+.r-source select,
+.r-body label:not(.r-check) {
+  font-size: 13px;
+  color: var(--muted);
+}
+.r-body label:not(.r-check) {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.r-body :is(input:not([type="checkbox"]), select, textarea),
+.privacy.refinery .r-body :is(select, input[type="number"]) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 11px 12px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  height: 44px;
+  font-size: 14px;
+}
+.r-body textarea {
+  height: 108px;
+  resize: vertical;
+  font: inherit;
+}
+.r-source {
+  align-items: end;
+  gap: 16px;
+}
+.r-source .link {
+  min-height: 42px;
+}
+.r-tabs {
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.r-tabs button {
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.r-tabs button:hover,
+.r-tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--raised);
+}
+.r-tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.r-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.r-grid .link[aria-pressed="true"] {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.r-fields,
+.r-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
+  gap: 16px;
+}
+.r-numbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+.r-numbers div {
+  display: grid;
+  padding: 10px;
+  background: var(--raised);
+}
+.r-bars {
+  display: grid;
+  gap: 7px;
+}
+.r-bars > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.r-bars b {
+  text-align: right;
+}
+.r-bars progress {
+  accent-color: var(--gold);
+  height: 10px;
+}
+.r-callout {
+  padding: 14px 16px;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  background: var(--raised);
+  line-height: 1.7;
+}
+.r-preview {
+  border-color: var(--gold);
+}
+.r-body pre {
+  padding: 14px;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--bg);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.r-body summary,
+.r-transfer summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 500;
+}
+.r-transfer > .r-body {
+  padding: 16px 0 0;
+}
+.r-transfer input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.r-transfer {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.refinery .caption {
+  padding: 15px 18px;
+  color: var(--muted);
+}
+.refinery .pstats {
+  flex-wrap: wrap;
+  row-gap: 14px;
+}
+.refinery .pstats > div {
+  min-width: 116px;
+}
+.refinery .r-grid td,
+.refinery .r-grid th {
+  min-width: auto;
+  padding: 12px;
+}
+.refinery .r-grid td button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.refinery [hidden],
+.refinery > div:empty {
+  display: none;
+}
+@media (max-width: 1150px) {
+  .r-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .r-body {
+    padding: 14px;
+  }
+  .r-tabs button {
+    padding: 8px;
+  }
+  .r-tabs {
+    gap: 2px;
+  }
+  .refinery .pstats > div {
+    min-width: 100px;
+    padding: 0 10px;
+  }
+  .r-source {
+    gap: 8px;
+  }
+  .row:has(.ref-open) {
+    flex-wrap: wrap;
+  }
+  .row:has(.ref-open) > div {
+    min-width: 65%;
+  }
+}
+@media (max-width: 640px) {
+  .refinery .r-grid table {
+    min-width: 480px;
+  }
+  .refinery .r-grid td:first-child {
+    min-width: 122px;
+  }
+}
