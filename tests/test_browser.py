@@ -74,11 +74,19 @@ def page(server):
     t = browser.new_page(viewport={"width": 1366, "height": 900})
     errors = []
     external = []
-    t.on(
-        "console",
-        lambda msg: (
+
+    def check_console(message):
+        if PRIVATE_MARKER in message.text:
             errors.append("Leaked marker in browser console")
-            if PRIVATE_MARKER in msg.text
+        if message.type == "error":
+            errors.append("Browser console error")
+
+    t.on("console", check_console)
+    t.on(
+        "websocket",
+        lambda ws: (
+            external.append("External WebSocket")
+            if not ws.url.startswith(url.replace("http:", "ws:") + "/")
             else None
         ),
     )
@@ -425,6 +433,11 @@ def test_clinical_review_in_browser(page):
     with page.expect_download() as file:
         page.get_by_text("Clinical JSON", exact=True).click()
     result = json.loads(file.value.path().read_bytes())
+    assert result["reviewed"]
+    source = page.get_by_label("Clinical note", exact=True).input_value()
+    for row in result["entities"]:
+        assert row["value"] == source[row["start"] : row["end"]]
+        assert row["evidence"] in source
     assert result["entities"][1]["assertion"] == "Historical"
     assert result["links"][0]["evidence"] == "Biopsy of the liver"
 
@@ -434,7 +447,7 @@ def test_library_in_browser(page):
 
     doc = pymupdf.open()
     doc.set_metadata({"title": "Demonstration guide"})
-    doc.new_page()
+    doc.new_page().insert_text((65, 75), PRIVATE_MARKER)
     doc.new_page().insert_text(
         (65, 75), "Hypertension treatment includes lifestyle changes and exercise."
     )
@@ -501,3 +514,82 @@ def test_project_clinical_review_survives_navigation(page):
     expect(page.locator(".clinical tbody strong")).to_have_text(["malaise", "cough"])
     expect(page.get_by_label("Assertion 1", exact=True)).to_have_value("Positive")
     expect(page.get_by_label("Assertion 2", exact=True)).to_have_value("Negative")
+
+
+@pytest.mark.parametrize("width,height", [(1440, 1000), (820, 1180), (390, 844)])
+def test_clinical_and_knowledge_layout(page, width, height):
+    def check_layout():
+        for selector in (".shell main", ".clinical"):
+            assert page.locator(selector).evaluate(
+                "e => e.scrollWidth <= e.clientWidth + 1"
+            ), selector
+
+    page.set_viewport_size({"width": width, "height": height})
+    page.locator(".engine").nth(1).click()
+    page.locator('.clinical input[accept=".txt"]').set_input_files(
+        ROOT / "samples/clinical-demo.txt"
+    )
+    page.get_by_text("Extract entities", exact=True).click()
+    expect(page.locator(".findings")).to_contain_text("hypertension")
+    check_layout()
+    page.get_by_label("Assertion 1", exact=True).select_option("Uncertain")
+    page.get_by_text("Apply review", exact=True).click()
+    expect(page.locator(".findings")).to_contain_text("Reviewed in this session")
+    page.get_by_text("PRAJÑA Knowledge", exact=True).click()
+    picker = page.locator(".indexer input[type=file]")
+    picker.set_input_files(
+        {
+            "name": "invalid.pdf",
+            "mimeType": "application/pdf",
+            "buffer": b"%PDF-1.7 " + PRIVATE_MARKER.encode(),
+        }
+    )
+    permission = page.get_by_label("I have permission")
+    permission.check()
+    page.get_by_text("Index document", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("could not be read")
+    expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
+    picker.set_input_files(ROOT / "samples/reference-demo.pdf")
+    expect(permission).not_to_be_checked()
+    permission.check()
+    page.get_by_text("Index document", exact=True).click()
+    expect(page.get_by_text("Synthetic clinical handbook", exact=True)).to_be_visible(
+        timeout=60000
+    )
+    check_layout()
+    page.get_by_label("Medical question").fill("How is high blood pressure managed?")
+    page.locator(".ask button").click()
+    expect(page.locator(".best")).to_contain_text("PDF page 3", timeout=15000)
+    page.locator(".best summary").click()
+    quote = page.locator(".best blockquote").first.inner_text()
+    assert quote in page.locator(".best details blockquote").inner_text()
+    check_layout()
+    page.get_by_label("Delete Synthetic clinical handbook").click()
+    page.get_by_text("Remove reference", exact=True).click()
+    expect(page.get_by_text("Your library is empty")).to_be_visible()
+
+
+def test_cancel_index_in_browser(page):
+    page.locator(".engine").nth(1).click()
+    page.get_by_text("PRAJÑA Knowledge", exact=True).click()
+    page.locator(".indexer input[type=file]").set_input_files(
+        ROOT / "samples/reference-demo.pdf"
+    )
+    page.get_by_label("I have permission").check()
+    # Cancel even if the tiny demo's last batch completes in a single frame.
+    page.locator(".shell").evaluate("""shell => {
+        const observer = new MutationObserver(() => {
+            const button = shell.querySelector('.loading button')
+            if (button && shell.querySelector('.loading progress')) {
+                observer.disconnect()
+                button.click()
+            }
+        })
+        observer.observe(shell, {childList: true, subtree: true})
+    }""")
+    page.get_by_text("Index document", exact=True).click()
+    expect(page.locator(".toast")).to_have_text("Indexing cancelled", timeout=60000)
+    page.reload()
+    page.locator(".engine").nth(1).click()
+    page.get_by_text("PRAJÑA Knowledge", exact=True).click()
+    expect(page.get_by_text("Your library is empty")).to_be_visible()

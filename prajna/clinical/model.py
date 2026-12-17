@@ -1,5 +1,6 @@
 """One local CPU encoder shared across Streamlit sessions. No Hub fallback."""
 
+import base64
 import hashlib
 import os
 import threading
@@ -24,21 +25,45 @@ def model_path():
         return None
 
 
+# The pinned wheel supplies all files used for tokenisation and inference.
+CONFIG_FILES = (
+    "modules.json",
+    "config.json",
+    "config_sentence_transformers.json",
+    "sentence_bert_config.json",
+    "1_Pooling/config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "vocab.txt",
+)
+
+
 def installed():
     folder = model_path()
     return bool(
         folder
-        and all(
-            (folder / f).is_file()
-            for f in (
-                "model.safetensors",
-                "tokenizer.json",
-                "modules.json",
-                "config.json",
-                "1_Pooling/config.json",
-            )
-        )
+        and all((folder / f).is_file() for f in ("model.safetensors", *CONFIG_FILES))
     )
+
+
+def _verify_files(folder):
+    with (folder / "model.safetensors").open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != WEIGHT_SHA256:
+            raise Invalid(
+                "The MiniLM weight checksum failed. Reinstall the pinned model package."
+            )
+    # Catch damaged tokenizer and module definitions before loading them.
+    records = {str(f): f.hash for f in distribution("gt-all-minilm-l6-v2").files or ()}
+    for name in CONFIG_FILES:
+        expected = records.get("gt_all_minilm_l6_v2/model/" + name)
+        with (folder / name).open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").digest()
+        checksum = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+        if not expected or expected.mode != "sha256" or checksum != expected.value:
+            raise Invalid(
+                "MiniLM configuration checksum failed. Reinstall the pinned model package."
+            )
 
 
 @lru_cache(maxsize=1)
@@ -48,11 +73,12 @@ def _load():
             "Install the bundled MiniLM package before indexing or searching."
         )
     folder = model_path()
-    with (folder / "model.safetensors").open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != WEIGHT_SHA256:
-            raise Invalid(
-                "The MiniLM weight checksum failed. Reinstall the pinned model package."
-            )
+    try:
+        _verify_files(folder)
+    except (OSError, PackageNotFoundError):
+        raise Invalid(
+            "MiniLM files are unreadable. Reinstall the pinned model package."
+        ) from None
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     os.environ["TOKENIZERS_PARALLELISM"] = "false"

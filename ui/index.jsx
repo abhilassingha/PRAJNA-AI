@@ -142,6 +142,7 @@ function App({ data, trigger }) {
   const [error, fail] = useState("");
   const main = useRef();
   const searchRequested = useRef(false);
+  const cancelIndex = useRef(false);
   const switchTheme = () => {
     theme(!light);
     localStorage.setItem("prajna.theme", light ? "dark" : "light");
@@ -163,6 +164,7 @@ function App({ data, trigger }) {
   }
   function send(command, complete) {
     if (busy) return;
+    cancelIndex.current = false;
     const token = Date.now() + "-" + Math.random();
     pending({
       token,
@@ -224,8 +226,14 @@ function App({ data, trigger }) {
     if (r.clinical) {
       if (r.clinical.indexed != null) {
         const token = Date.now() + "-" + Math.random();
-        pending({ ...busy, token, progress: r.clinical });
-        trigger("command", { action: "indexNext", token });
+        const cancelling = cancelIndex.current;
+        pending({ ...busy, token, progress: r.clinical, cancelling });
+        trigger("command", {
+          action: cancelling ? "cancelIndex" : "indexNext",
+          token,
+        });
+      } else if (r.clinical.cancelled) {
+        notify("Indexing cancelled");
       } else {
         busy.complete?.(r.clinical);
         if (r.clinical.document) notify("Reference indexed");
@@ -505,7 +513,11 @@ function App({ data, trigger }) {
       {busy && !modal && (
         <div class="loading" role="status">
           <LoaderCircle class="spin" />
-          {busy.progress ? (
+          {busy.cancelling ? (
+            "Cancelling after this step…"
+          ) : busy.progress && busy.progress.indexed === busy.progress.total ? (
+            "Saving index…"
+          ) : busy.progress ? (
             <div>
               Embedding passages · {busy.progress.indexed} of{" "}
               {busy.progress.total}
@@ -524,6 +536,19 @@ function App({ data, trigger }) {
               exportPrivacy: "Preparing download…",
             }[busy.action] || "Saving…"
           )}
+          {busy.action === "indexReference" &&
+            !busy.cancelling &&
+            (!busy.progress || busy.progress.indexed < busy.progress.total) && (
+              <button
+                class="secondary"
+                onClick={() => {
+                  cancelIndex.current = true;
+                  pending({ ...busy, cancelling: true });
+                }}
+              >
+                Cancel indexing
+              </button>
+            )}
         </div>
       )}
       {toast && (

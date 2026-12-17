@@ -85,12 +85,14 @@ def prepare(store, command):
     }
 
 
-def index_batch(store, job):
+def index_batch(store, job, *, defer_commit=False):
     chunks, vectors = job["chunks"], job["vectors"]
     batch = chunks[len(vectors) : len(vectors) + BATCH]
-    vectors.extend(row.tobytes() for row in encode([p.text for p in batch]))
-    if len(vectors) < len(chunks):
-        return {"indexed": len(vectors), "total": len(chunks)}
+    if batch:
+        vectors.extend(row.tobytes() for row in encode([p.text for p in batch]))
+        # The browser gets a final cancellation boundary before the atomic write.
+        if defer_commit or len(vectors) < len(chunks):
+            return {"indexed": len(vectors), "total": len(chunks)}
     with store.connection() as db:
         cursor = db.execute(
             "INSERT OR IGNORE INTO reference_documents VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -234,8 +236,10 @@ def matching_sentence(passage, keywords, partial_start=False):
     # fragment available as context only.
     for sentence in sentences[1:] if partial_start else sentences:
         if re.search(
-            r"\b(?:no (?:available )?(?:data|evidence|information)|insufficient (?:data|evidence|information)|not (?:covered|discussed|specified|provided|reported))\b",
-            sentence,
+            r"\b(?:(?:no (?:available )?|insufficient )(?:data|evidence|information)"
+            r"|not (?:covered|discussed|specified|provided|reported|documented|evaluated|studied|known|available)"
+            r"|unknown|unavailable)\b",
+            " ".join(sentence.split()),
             re.IGNORECASE,
         ):
             continue

@@ -8,6 +8,8 @@ from . import knowledge, notes
 def handle(store, command, session):
     action = command["action"]
     job = session.pop("pending_index", None)
+    if action == "cancelIndex":
+        return {"cancelled": True}
     if action == "indexReference":
         job = knowledge.prepare(store, command)
         session["pending_index"] = job
@@ -15,7 +17,7 @@ def handle(store, command, session):
     if action == "indexNext":
         if not job:
             raise Invalid("Indexing session expired. Select the PDF again.")
-        result = knowledge.index_batch(store, job)
+        result = knowledge.index_batch(store, job, defer_commit=True)
         if "indexed" in result:
             session["pending_index"] = job
         return result

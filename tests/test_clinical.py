@@ -57,6 +57,18 @@ def test_six_categories_source_evidence_and_links():
             ["Negative", "Negative", "Uncertain"],
         ),
         ("No findings documented.", []),
+        ("No prior stroke or diabetes.", ["Negative", "Negative"]),
+        ("No known family history of asthma.", ["Negative"]),
+        (
+            "Denies taking aspirin but currently taking metformin.",
+            ["Negative", "Positive"],
+        ),
+        ("Pneumonia is unlikely.", ["Uncertain"]),
+        ("Cannot exclude a history of stroke.", ["Uncertain"]),
+        (
+            "No fever, prior stroke, currently taking insulin.",
+            ["Negative", "Historical", "Positive"],
+        ),
     ],
 )
 def test_assertion_scope(note, status):
@@ -85,7 +97,13 @@ def test_persist_review_reject_fabricated_text(tmp_path):
         },
         {"start": 21, "end": 28, "category": "Symptom", "assertion": "Positive"},
     ]
-    cmd = {"action": "saveReview", "id": key, "annotations": answers}
+    answers[1].update(value="fabricated", evidence="fabricated")
+    cmd = {
+        "action": "saveReview",
+        "id": key,
+        "annotations": answers,
+        "text": "fabricated",
+    }
     result = note_request(store, cmd)
     assert (
         result["saved"]
@@ -96,6 +114,11 @@ def test_persist_review_reject_fabricated_text(tmp_path):
         note_request(Store(store.path), {"action": "analyseNote", "id": key}) == result
     )
     assert result["entities"][1]["value"] == "malaise"
+    with store.connection() as db:
+        assert (
+            db.execute("SELECT content FROM datasets WHERE id=?", (key,)).fetchone()[0]
+            == text.encode()
+        )
     store.execute({"action": "deleteFile", "id": key})
     with store.connection() as db:
         assert not db.execute("SELECT * FROM clinical_reviews").fetchall()
@@ -109,3 +132,25 @@ def test_invalid_spans_and_empty_note():
             "test",
             [{"start": 0, "end": 5, "category": "Disease", "assertion": "Positive"}],
         )
+
+
+def test_overlapping_terms_and_unicode_offsets():
+    text = "📝 History of type 2 diabetes mellitus. No chest pain. Possible left lung infection."
+    rows = extract(text)
+    assert [r["value"] for r in rows] == [
+        "type 2 diabetes mellitus",
+        "chest pain",
+        "left lung",
+        "infection",
+    ]
+    assert [r["assertion"] for r in rows] == [
+        "Historical",
+        "Negative",
+        "Uncertain",
+        "Uncertain",
+    ]
+    for r in rows:
+        assert text[r["start"] : r["end"]] == r["value"]
+        assert r["value"] in r["evidence"] and r["evidence"] in text
+    with pytest.raises(Invalid, match="non-overlapping"):
+        review(text, [rows[0], {**rows[0], "start": text.index("diabetes")}])

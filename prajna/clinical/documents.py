@@ -135,11 +135,16 @@ def extract_pdf(raw, use_ocr=False):
 def passages(pages):
     """Use explicit headings where available. Never concatenate text across pages."""
     chapter = section = ""
+    previous_outline = None
     for page in pages:
+        # Repeated bookmarks are inherited from earlier pages. Only a change of
+        # outline should supersede more specific headings found in the body.
+        outline = (page.chapter, page.section)
+        if outline != previous_outline:
+            chapter, section = outline
+            previous_outline = outline
         if not page.text:
             continue
-        if page.chapter:
-            chapter = section = ""
         # Split at explicit chapter and section headings, retaining the source lines.
         for part in re.split(
             r"(?im)(?=^(?:chapter|section)[ \t]+\w[^\n]{0,150}$)", page.text
@@ -161,8 +166,8 @@ def passages(pages):
                 yield Page(
                     page.number,
                     part[left:right],
-                    chapter or page.chapter,
-                    section or page.section,
+                    chapter,
+                    section,
                     page.ocr,
                     left > 0 and not part[:left].rstrip().endswith((".", "!", "?")),
                 )

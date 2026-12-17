@@ -40,6 +40,7 @@ def handle_command():
             "saveReview",
             "indexReference",
             "indexNext",
+            "cancelIndex",
             "askLibrary",
             "removeReference",
         ):

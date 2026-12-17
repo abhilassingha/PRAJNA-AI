@@ -54,7 +54,7 @@ Direct fields are removed. A reviewer correcting an automatic direct-identifier 
 
 1. Open **Clinical Intelligence → Clinical notes**. Choose **Load TXT** and select [the synthetic note](samples/clinical-demo.txt). Choose **Extract entities**.
 2. Compare mentions with their source phrases. Check that fever is negative, migraine uncertain and hypertension historical. Edit a classification, choose **Apply review**, then download **Clinical JSON**. For a persistent review, use **Data Import** to put the TXT in a project and choose **Open clinical**.
-3. Inside Clinical, select **PRAJÑA Knowledge**. Choose [the synthetic handbook](samples/reference-demo.pdf), confirm permission and select **Index document**. Wait for the reference to appear in the library.
+3. Inside Clinical, select **PRAJÑA Knowledge**. Choose [the synthetic handbook](samples/reference-demo.pdf), confirm permission and select **Index document**. Wait for the reference to appear in the library. **Cancel indexing** is available until saving starts. It takes effect after the current processing step.
 4. Ask “How is high blood pressure managed?” Expand the surrounding passage and compare the answer with **PDF page 3**, Cardiology, Management. Then ask “What dose is used for hypertension?” The demo has no dosage evidence.
 
 [Clinical workspace](docs/clinical.png) · [Cited search result](docs/knowledge.png) · [Architecture, offline installation and limitations](docs/clinical.md)
@@ -105,6 +105,8 @@ Run the tests from the repository root. Skip the Chromium download if the system
 The tests use temporary databases. The browser suite starts its own server on a free loopback port and checks navigation, search, appearance, file selection, drag and drop, failed imports, persistence and deletion. It also checks CSV and JSON privacy workflows, all three download formats, page errors, synthetic marker leakage in default logs and off-host HTTP requests during the tested flows.
 
 Clinical tests cover entity and assertion rules, corrections and persistence. Knowledge tests use real local embeddings and FAISS, a cold start with network calls blocked, synthetic PDFs, page citations, an unsupported question and an English scan. Install English Tesseract to run the scan test. Without it, that test skips. Browser tests also exercise clinical review, JSON download, PDF indexing, retrieval and deletion.
+
+The [Milestone 3 quality gate](docs/clinical.md#milestone-3-quality-gate) passed 151 tests on Linux, including 16 Chromium integration tests, with no failures or skips. These checks used synthetic fixtures.
 
 ## Milestones and limitations
 

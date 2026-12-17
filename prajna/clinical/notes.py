@@ -29,7 +29,7 @@ ENTITY = re.compile(
 )
 ASSERTIONS = ("Positive", "Negative", "Uncertain", "Historical")
 CUES = {
-    "Negative": r"no(?: (?:evidence|history|signs) of)?|does not have|does not report|not taking|(?:denies|denied)(?: (?:any )?history of)?|without|negative for|absence of|ruled out|free of",
+    "Negative": r"no(?: (?:evidence|history|signs) of)?|does not (?:have|report|take)|not (?:currently )?taking|(?:denies|denied)(?: (?:any )?history of)?|without|negative for|absence of|ruled out|free of",
     "Uncertain": r"suggests|possible|possibly|probable|suspected|suspect|likely|may have|might have|may represent|could represent|concern for|consider|rule out|cannot exclude|cannot rule out|not ruled out|cannot be ruled out|suggestive of|query|question of|plan for|planned|pending|unlikely",
     "Historical": r"history of|past medical history|pmh|hx of|previous(?:ly)?|prior|past|remote|status post|resolved|underwent|s/p|family history",
     "Positive": r"reports|reported|presents with|has|currently|positive for|confirmed|diagnosed with|shows|revealed|started|taking|on examination",
@@ -46,9 +46,28 @@ MAX_ENTITIES = 500
 
 def assertion(prefix, suffix):
     markers = list(MARKER.finditer(prefix))
-    state = markers[-1].lastgroup if markers else "Positive"
+    state = "Positive"
+    previous = 0
+    for cue in markers:
+        # Keep the outer qualifier in "no prior ...", "denies taking ..."
+        # or "possible history of ...". A finding or punctuation ends the pair.
+        nested = (
+            state in ("Negative", "Uncertain")
+            and (
+                cue.lastgroup == "Historical"
+                or cue.group().lower() in ("taking", "currently")
+            )
+            and re.fullmatch(
+                r"(?:\s+(?:a|any|known|of|the))*\s*",
+                prefix[previous : cue.start()],
+                re.IGNORECASE,
+            )
+        )
+        if not nested:
+            state = cue.lastgroup
+        previous = cue.end()
     if re.match(
-        r"\s*(?:(?:is|was|has been)\s+)?(?:not ruled out|cannot be excluded|cannot be ruled out|suspected|possible|pending|\?)",
+        r"\s*(?:(?:is|was|has been)\s+)?(?:not ruled out|cannot be excluded|cannot be ruled out|suspected|possible|unlikely|pending|\?)",
         suffix,
         re.IGNORECASE,
     ):
