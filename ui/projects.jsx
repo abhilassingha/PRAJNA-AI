@@ -104,6 +104,14 @@ export function Projects({ data, selected, go, create, remove }) {
                   Open privacy
                 </button>
               )}
+              {f.kind === "TXT" && (
+                <button
+                  class="link"
+                  onClick={() => go("Clinical Intelligence", f.id)}
+                >
+                  Open clinical
+                </button>
+              )}
               <span class="green validated">
                 <CheckCircle2 size={15} />
                 Validated

@@ -1,0 +1,249 @@
+.clinical,
+.clinical-stack:not([hidden]) {
+  display: flex;
+  gap: 20px;
+  flex-direction: column;
+}
+.clinical .kicker {
+  margin-bottom: 8px;
+}
+.clinical-state,
+.clinical-info,
+.clinical .caption,
+.note-help,
+.check {
+  font-size: 13px;
+  color: var(--muted);
+}
+.clinical-state,
+.check,
+.citation,
+.review-actions,
+.remove-ref {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clinical-state i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+.clinical-tabs {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 32px;
+}
+.clinical-tabs button {
+  padding: 13px 3px;
+  color: var(--muted);
+  font-weight: 540;
+  border-bottom: 2px solid transparent;
+}
+.clinical-tabs button[aria-current],
+.clinical-tabs button:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.note-grid,
+.library-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(315px, 1fr);
+  align-items: start;
+}
+.library-grid {
+  grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
+}
+.clinical h3 small {
+  margin-left: auto;
+}
+.clinical .padded {
+  padding: 20px;
+}
+.clinical textarea {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  border-radius: 9px;
+  font: inherit;
+  padding: 15px;
+  line-height: 1.7;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+.clinical .between,
+.review-actions,
+.remove-ref,
+.citation {
+  flex-wrap: wrap;
+}
+.note-help {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.note-help .link {
+  font-size: inherit;
+}
+.findings,
+.evidence article,
+.clinical .caption,
+.caution {
+  padding: 18px 22px;
+}
+.findings > div {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  padding: 12px 0;
+}
+.findings > div + div,
+.evidence article + article {
+  border-top: 1px solid var(--border);
+}
+.findings > div div {
+  overflow-wrap: anywhere;
+}
+.findings > small {
+  margin-top: 18px;
+}
+.assertion {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--green);
+  min-width: 82px;
+}
+.assertion.Negative {
+  color: var(--muted);
+}
+.assertion.Uncertain {
+  color: var(--gold);
+}
+.assertion.Historical {
+  color: var(--sub);
+}
+.clinical table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.clinical td,
+.clinical th {
+  text-align: left;
+  min-width: 112px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.clinical th {
+  background: var(--raised);
+  position: sticky;
+  top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 530;
+}
+.clinical td:first-child {
+  min-width: 240px;
+}
+.clinical td select {
+  margin: 0;
+  padding: 9px;
+  width: auto;
+}
+.clinical .review-actions {
+  padding: 18px;
+  justify-content: flex-end;
+}
+.clinical .ask {
+  padding: 22px 22px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clinical .ask input {
+  margin: 0;
+  min-width: 0;
+}
+.clinical .ask .primary {
+  width: auto;
+}
+.clinical .check {
+  margin: 16px 0;
+  align-items: flex-start;
+}
+.clinical .check input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
+.indexer .drop {
+  min-height: 135px;
+}
+.indexer small {
+  margin-top: 14px;
+  line-height: 1.6;
+}
+.evidence {
+  margin-top: 20px;
+}
+.evidence h3 {
+  border-top: 1px solid var(--border);
+}
+.evidence blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+  line-height: 1.75;
+}
+.evidence .best {
+  background: color-mix(in srgb, var(--gold) 6%, transparent);
+  border-left: 3px solid var(--gold);
+}
+.evidence b,
+.citation,
+.caution {
+  color: var(--gold);
+}
+.citation strong {
+  font-weight: 550;
+}
+.citation,
+.evidence small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.caution {
+  background: var(--raised);
+  border-radius: 9px;
+}
+@media (max-width: 950px) {
+  .library-grid,
+  .note-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .clinical-tabs {
+    gap: 12px;
+  }
+  .clinical-tabs button {
+    font-size: 12px;
+  }
+  .clinical .ask {
+    flex-wrap: wrap;
+  }
+  .clinical h3 {
+    flex-wrap: wrap;
+  }
+  .clinical .row {
+    padding: 14px;
+  }
+}

@@ -200,14 +200,16 @@ export default function Dashboard({ data, go, create }) {
             <p>{description}</p>
             <div class="foot">
               <span
-                class={i === 0 ? "status live" : "status"}
+                class={i < 2 ? "status live" : "status"}
                 title={
                   i === 0 && data.runs.length
                     ? date(data.runs[0].created)
-                    : "No runs yet"
+                    : i === 1
+                      ? "Local clinical workspace"
+                      : "No runs yet"
                 }
               >
-                {i === 0 ? "Ready" : "Planned"}
+                {i < 2 ? "Ready" : "Planned"}
               </span>
               <span>
                 Open workspace <ArrowRight size={14} />

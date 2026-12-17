@@ -24,7 +24,7 @@ export const engines = [
     name: "Clinical Intelligence",
     icon: BrainCircuit,
     tone: "blue",
-    description: "Extract structured insights from clinical text.",
+    description: "Review clinical notes and search cited references.",
     formats: ["TXT"],
     milestone: 3,
   },

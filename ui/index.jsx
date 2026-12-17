@@ -1,3 +1,4 @@
+import Clinical from "./clinical";
 import { Privacy, Reports, finishDownload } from "./privacy";
 import { render } from "preact";
 import { useState, useEffect, useLayoutEffect, useRef } from "preact/hooks";
@@ -99,17 +100,10 @@ function Module({ page, data, go }) {
   return (
     <>
       <h1>{name}</h1>
-      <p>
-        {description ||
-          (page === "Reports"
-            ? "Review processing results and export reports."
-            : "Manage offline AI model weights and availability.")}
-      </p>
+      <p>{description}</p>
       <section class={"panel padded " + tone}>
         <Empty icon={Icon} title={"Planned · Milestone " + (milestone || 6)}>
-          {formats
-            ? "No runs yet. This engine is not available for analysis."
-            : "No model runtime or weights installed. AI is unavailable offline."}
+          No runs yet. This engine is not available for analysis.
         </Empty>
       </section>
       {formats && (
@@ -225,6 +219,20 @@ function App({ data, trigger }) {
         pending({ ...busy, chunks, token });
         trigger("command", { action: "morePrivacy", token });
       } else finishDownload(chunks, busy.format);
+      return;
+    }
+    if (r.clinical) {
+      if (r.clinical.indexed != null) {
+        const token = Date.now() + "-" + Math.random();
+        pending({ ...busy, token, progress: r.clinical });
+        trigger("command", { action: "indexNext", token });
+      } else {
+        busy.complete?.(r.clinical);
+        if (r.clinical.document) notify("Reference indexed");
+        if (r.clinical.deleted) notify("Reference removed");
+        if (action === "saveReview")
+          notify(r.clinical.saved ? "Review saved" : "Review applied");
+      }
       return;
     }
     if (r.privacy) {
@@ -344,6 +352,34 @@ function App({ data, trigger }) {
               <Projects {...actions} />
             ) : page === "Data Import" ? (
               <Import {...actions} />
+            ) : page === "Clinical Intelligence" ? (
+              <Clinical {...actions} key={selected || "clinical"} />
+            ) : page === "Model Management" ? (
+              <>
+                <h1>Model Management</h1>
+                <p>Local reference retrieval · CPU</p>
+                <section class="panel padded">
+                  <h3>all-MiniLM-L6-v2</h3>
+                  <p>
+                    {data.clinical.model
+                      ? "Local model files installed. Weights are verified on first use."
+                      : "Model files missing. Install the pinned dependencies."}{" "}
+                    English sentence embeddings · 384 dimensions · FAISS
+                  </p>
+                  <p>
+                    English OCR{" "}
+                    {data.clinical.ocr ? "available" : "unavailable"} · Clinical
+                    extraction uses English rules. Answers are source passages.
+                    No generative model is used.
+                  </p>
+                  <button
+                    class="link"
+                    onClick={() => go("Clinical Intelligence", "library")}
+                  >
+                    Open PRAJÑA Knowledge <ArrowRight />
+                  </button>
+                </section>
+              </>
             ) : page === "Privacy Engine" ? (
               <Privacy {...actions} key={selected || "privacy"} />
             ) : page === "Reports" ? (
@@ -371,8 +407,9 @@ function App({ data, trigger }) {
                   </h3>
                   <p>
                     Local database connected. This dashboard uses bundled assets
-                    and no external AI services. AI models are not installed.
-                    Offline operation on Mac has not been verified.
+                    and no external AI services. MiniLM files are{" "}
+                    {data.clinical.model ? "installed" : "missing"}. Offline
+                    operation on Mac has not been verified.
                   </p>
                   <p>
                     Single-user prototype. Use synthetic data only. Files are
@@ -436,8 +473,8 @@ function App({ data, trigger }) {
             <>
               <System data={data} />
               <p>
-                Dashboard connected. Local storage is available. AI engines are
-                not installed.
+                Dashboard connected. Local storage is available. MiniLM files
+                are {data.clinical.model ? "installed" : "missing"}.
               </p>
               <button
                 class="secondary"
@@ -468,11 +505,25 @@ function App({ data, trigger }) {
       {busy && !modal && (
         <div class="loading" role="status">
           <LoaderCircle class="spin" />
-          {{
-            profile: "Profiling dataset…",
-            protect: "Assessing privacy…",
-            exportPrivacy: "Preparing download…",
-          }[busy.action] || "Saving…"}
+          {busy.progress ? (
+            <div>
+              Embedding passages · {busy.progress.indexed} of{" "}
+              {busy.progress.total}
+              <progress
+                max={busy.progress.total}
+                value={busy.progress.indexed}
+              />
+            </div>
+          ) : (
+            {
+              indexReference: "Reading PDF and preparing passages…",
+              askLibrary: "Searching local passages…",
+              analyseNote: "Extracting mentions…",
+              profile: "Profiling dataset…",
+              protect: "Assessing privacy…",
+              exportPrivacy: "Preparing download…",
+            }[busy.action] || "Saving…"
+          )}
         </div>
       )}
       {toast && (

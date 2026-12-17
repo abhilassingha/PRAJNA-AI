@@ -1,7 +1,7 @@
 [server]
 address = "127.0.0.1"
 enableStaticServing = true
-maxMessageSize = 12
+maxMessageSize = 44
 fileWatcherType = "none"
 
 [browser]

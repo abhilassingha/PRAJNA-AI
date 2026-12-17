@@ -407,3 +407,97 @@ def test_search_shortcut_while_profiling(page):
     expect(page.get_by_role("textbox", name="Search")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.get_by_text("Review columns", exact=True)).to_be_visible()
+
+
+def test_clinical_review_in_browser(page):
+    import json
+
+    page.locator(".engine").nth(1).click()
+    page.get_by_label("Clinical note", exact=True).fill(
+        f"{PRIVATE_MARKER}. No fever. Possible asthma. Biopsy of the liver."
+    )
+    page.get_by_text("Extract entities", exact=True).click()
+    expect(page.get_by_label("Assertion 1", exact=True)).to_have_value("Negative")
+    expect(page.get_by_label("Assertion 2", exact=True)).to_have_value("Uncertain")
+    page.get_by_label("Assertion 2", exact=True).select_option("Historical")
+    page.get_by_text("Apply review", exact=True).click()
+    expect(page.locator(".findings")).to_contain_text("Reviewed in this session")
+    with page.expect_download() as file:
+        page.get_by_text("Clinical JSON", exact=True).click()
+    result = json.loads(file.value.path().read_bytes())
+    assert result["entities"][1]["assertion"] == "Historical"
+    assert result["links"][0]["evidence"] == "Biopsy of the liver"
+
+
+def test_library_in_browser(page):
+    import pymupdf
+
+    doc = pymupdf.open()
+    doc.set_metadata({"title": "Demonstration guide"})
+    doc.new_page()
+    doc.new_page().insert_text(
+        (65, 75), "Hypertension treatment includes lifestyle changes and exercise."
+    )
+    doc.set_toc([[1, "Cardiology", 2], [2, "Management", 2]])
+    page.locator(".engine").nth(1).click()
+    page.get_by_text("PRAJÑA Knowledge", exact=True).click()
+    picker = page.locator(".indexer input[type=file]")
+    picker.set_input_files(
+        {"name": "guide.pdf", "mimeType": "application/pdf", "buffer": doc.tobytes()}
+    )
+    page.get_by_label("I have permission", exact=False).check()
+    page.get_by_text("Index document", exact=True).click()
+    expect(page.get_by_text("Demonstration guide", exact=True)).to_be_visible(
+        timeout=60000
+    )
+    page.reload()
+    page.locator(".engine").nth(1).click()
+    page.get_by_text("PRAJÑA Knowledge", exact=True).click()
+    question = page.get_by_label("Medical question", exact=True)
+    question.fill("How is high blood pressure managed?")
+    question.press("Enter")
+    expect(page.locator(".best blockquote")).to_have_text(
+        "Hypertension treatment includes lifestyle changes and exercise.", timeout=15000
+    )
+    expect(page.locator(".best")).to_contain_text("PDF page 2")
+    expect(page.locator(".best")).to_contain_text("Cardiology · Management")
+    question.fill("What causes bone fractures?")
+    question.press("Enter")
+    expect(page.locator(".evidence")).to_contain_text(
+        "do not contain sufficient evidence"
+    )
+    expect(page.locator(".best")).to_have_count(0)
+    page.get_by_label("Delete Demonstration guide").click()
+    page.get_by_text("Remove reference", exact=True).click()
+    expect(page.get_by_text("Your library is empty")).to_be_visible()
+
+
+def test_project_clinical_review_survives_navigation(page):
+    page.get_by_text("Import data", exact=True).click()
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Synthetic notes")
+    page.locator("input[type=file]").set_input_files(
+        {
+            "name": "case.txt",
+            "mimeType": "text/plain",
+            "buffer": b"Reports malaise. No cough.",
+        }
+    )
+    page.get_by_text("Import dataset", exact=True).click()
+    page.get_by_text("Open clinical", exact=True).click()
+    note = page.get_by_label("Clinical note", exact=True)
+    expect(note).to_have_value("Reports malaise. No cough.")
+    note.evaluate("e => e.setSelectionRange(8, 15)")
+    page.get_by_text("Add selected phrase", exact=True).click()
+    page.get_by_label("Assertion 1", exact=True).select_option("Positive")
+    page.get_by_text("Save review", exact=True).click()
+    expect(page.locator(".findings")).to_contain_text("Review saved")
+    page.reload()
+    page.locator(".engine").nth(1).click()
+    page.get_by_label("Clinical note source").select_option(
+        label="Synthetic notes / case.txt"
+    )
+    expect(page.locator(".findings")).to_contain_text("Review saved")
+    expect(page.locator(".clinical tbody strong")).to_have_text(["malaise", "cough"])
+    expect(page.get_by_label("Assertion 1", exact=True)).to_have_value("Positive")
+    expect(page.get_by_label("Assertion 2", exact=True)).to_have_value("Negative")

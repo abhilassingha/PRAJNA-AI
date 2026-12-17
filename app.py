@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from prajna.clinical import documents, model, notes, service
 from prajna.privacy.service import privacy_request
 from prajna.store import Store
 from prajna.validation import Invalid
@@ -34,7 +35,16 @@ def handle_command():
         # Only keep unfinished downloads in this browser session. Each frame stays
         # below the Streamlit message limit even for wide JSON exports.
         remainder = st.session_state.pop("download", None)
-        if action in ("profile", "protect"):
+        if action in (
+            "analyseNote",
+            "saveReview",
+            "indexReference",
+            "indexNext",
+            "askLibrary",
+            "removeReference",
+        ):
+            reply["clinical"] = service.handle(Store(DB), command, st.session_state)
+        elif action in ("profile", "protect"):
             reply["privacy"] = privacy_request(Store(DB), command)
         elif action in ("exportPrivacy", "morePrivacy"):
             if action == "exportPrivacy":
@@ -71,13 +81,21 @@ except (OSError, sqlite3.Error, ValueError):
 workspace = st.components.v2.component(
     "prajna_workspace",
     js=(ROOT / "ui/workspace.js").read_text(),
-    css=(ROOT / "ui/style.css").read_text() + (ROOT / "ui/privacy.css").read_text(),
+    css=(ROOT / "ui/style.css").read_text()
+    + (ROOT / "ui/privacy.css").read_text()
+    + (ROOT / "ui/clinical.css").read_text(),
 )
 workspace(
     key="workspace",
     on_command_change=handle_command,
     data={
         **data,
+        "clinical": {
+            "categories": list(notes.TERMS),
+            "assertions": notes.ASSERTIONS,
+            "model": model.installed(),
+            "ocr": documents.ocr_available(),
+        },
         "reply": st.session_state.get("reply"),
         "privacyDemo": (ROOT / "samples/privacy-demo.csv").read_text(),
         "sample": (ROOT / "samples/synthetic.csv").read_text(),

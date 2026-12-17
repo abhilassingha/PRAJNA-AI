@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from .clinical import knowledge, notes
 from .validation import Invalid, decode, inspect_file, label
 
 SCHEMA = """
@@ -38,7 +39,7 @@ class Store:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.connection() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + knowledge.SCHEMA + notes.SCHEMA)
 
     @contextmanager
     def connection(self):
@@ -69,6 +70,7 @@ class Store:
                     "SELECT id,project,name,kind,info,size,created FROM datasets ORDER BY created DESC"
                 )
             ]
+            documents = knowledge.inventory(db)
             runs = [
                 dict(row)
                 for row in db.execute(
@@ -77,6 +79,7 @@ class Store:
             ]
         usage = shutil.disk_usage(self.path.parent)
         return {
+            "documents": documents,
             "projects": projects,
             "runs": runs,
             "datasets": datasets,
