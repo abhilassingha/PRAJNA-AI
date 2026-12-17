@@ -1,6 +1,6 @@
 import { Privacy, Reports, finishDownload } from "./privacy";
 import { render } from "preact";
-import { useState, useEffect, useRef } from "preact/hooks";
+import { useState, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import {
   Search,
   ChevronDown,
@@ -147,6 +147,7 @@ function App({ data, trigger }) {
   const [busy, pending] = useState(null);
   const [error, fail] = useState("");
   const main = useRef();
+  const searchRequested = useRef(false);
   const switchTheme = () => {
     theme(!light);
     localStorage.setItem("prajna.theme", light ? "dark" : "light");
@@ -179,13 +180,23 @@ function App({ data, trigger }) {
     fail("");
     trigger("command", { ...command, token });
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // The dataset selector appears before profiling completes. Preserve a shortcut
+    // pressed in that interval without navigating away from the pending request.
+    if (!busy && searchRequested.current) {
+      searchRequested.current = false;
+      open("Search workspace");
+    }
     function hotkey(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        open("Search workspace");
+        if (busy?.action === "profile") searchRequested.current = true;
+        else open("Search workspace");
       }
-      if (e.key === "Escape") toggle(false);
+      if (e.key === "Escape") {
+        searchRequested.current = false;
+        toggle(false);
+      }
     }
     window.addEventListener("keydown", hotkey);
     return () => window.removeEventListener("keydown", hotkey);

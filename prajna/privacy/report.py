@@ -19,7 +19,23 @@ GOLD = "#C8A96B"
 
 
 def percent(x):
-    return "N/A" if x is None else f"{x:.2%}"
+    if x is None:
+        return "N/A"
+    if 0 < x < 0.0001:
+        return "<0.01%"
+    if 0.9999 < x < 1:
+        return ">99.99%"
+    return f"{x:.2%}"
+
+
+def tv_label(x):
+    if x is None:
+        return "N/A"
+    if 0 < x < 0.0001:
+        return "<0.0001"
+    if 0.9999 < x < 1:
+        return ">0.9999"
+    return f"{x:.4f}"
 
 
 def pdf(profile, result, size):
@@ -145,7 +161,7 @@ def pdf(profile, result, size):
                         stage.title(),
                         a["name"],
                         a["l"],
-                        "N/A" if a["t"] is None else f"{a['t']:.4f}",
+                        tv_label(a["t"]),
                     ]
                 )
     grid(
@@ -161,7 +177,7 @@ def pdf(profile, result, size):
         )
     story.append(
         para(
-            "Groups use exact selected quasi-identifier tuples, including missing values. Distinct l excludes missing values and ignores frequency and semantic similarity. Categorical t is the maximum total variation distance to that stage's overall distribution, including missing as a category. N/A indicates no applicable data or grouping."
+            "Minimum k counts matching rows on selected quasi-identifiers, including blanks. It cannot establish how many different people they represent or prevent attribute disclosure. Distinct l counts observed values per group, ignoring frequency and similarity. Categorical t measures the largest total variation distance from the same stage's overall distribution, including blanks. It ignores category order and joint risks. Neither score is a disclosure probability. N/A indicates no applicable data or grouping."
         )
     )
     heading("Warnings and limitations")
@@ -231,7 +247,7 @@ def pdf(profile, result, size):
                 x["name"],
                 describe(x["before"]),
                 describe(x["after"]),
-                "N/A" if x["shift"] is None else f"{x['shift']:.4f}",
+                tv_label(x["shift"]),
             ]
             for x in u["fields"]
         ],

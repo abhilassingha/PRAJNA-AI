@@ -37,9 +37,11 @@ Open http://127.0.0.1:8501 on the machine running Streamlit. For a cloud session
 
 1. Open **Data Import** and download the [privacy demo CSV](samples/privacy-demo.csv). Upload it to a project and choose **Open privacy** beside the dataset.
 2. Review the column profile and choose **Review columns**. Verify that name, ID and email are marked as direct. Check that age uses intervals of 10 and the postal prefix length is 3.
-3. Set **Target k** to 3, enable **Remove groups smaller than k** and choose **Run assessment**.
+3. Leave the optional stable tokens off for this example. Set **Target k** to 3, enable **Remove groups smaller than k** and choose **Run assessment**.
 4. Compare risk and utility. The synthetic example starts with ten singleton groups. Generalisation produces groups of four, four and two. Removing the last group retains 80% of rows and raises minimum k to 4. Diagnosis has minimum distinct l of 2 and maximum categorical t of 0.25 in the retained rows.
 5. Inspect the transformed output. Open **Export results** to download a PDF. Acknowledge the residual risks to enable CSV and JSON downloads. Revisit the latest results from **Reports**.
+
+Direct fields are removed. A reviewer correcting an automatic direct-identifier suggestion must explicitly confirm a false positive before retaining the field. Stable tokens enable linkage across exports, making that output pseudonymised. A passing k threshold alone cannot ensure anonymity.
 
 [Configuration screenshot](docs/privacy-config.png) · [Assessment screenshot](docs/privacy-assessment.png) · [Example PDF](docs/privacy-demo.pdf) · [Metric definitions and limitations](docs/privacy.md)
 
@@ -83,7 +85,7 @@ Run the tests from the repository root. Skip the Chromium download if the system
 .venv/bin/python -m pytest -q
 ```
 
-The tests use temporary databases. The browser suite starts its own server on a free loopback port and checks navigation, search, appearance, file selection, drag and drop, failed imports, persistence and deletion. It also checks for page errors and off-host HTTP requests during the tested flows.
+The tests use temporary databases. The browser suite starts its own server on a free loopback port and checks navigation, search, appearance, file selection, drag and drop, failed imports, persistence and deletion. It also checks CSV and JSON privacy workflows, all three download formats, page errors, synthetic marker leakage in default logs and off-host HTTP requests during the tested flows.
 
 ## Milestones and limitations
 

@@ -55,6 +55,8 @@ def handle_command():
         reply["error"] = str(error)
     except (OSError, sqlite3.Error, ValueError):
         reply["error"] = "Could not save. Check local storage and retry."
+    except Exception:  # noqa: BLE001 - never send data-bearing library exceptions to Streamlit logs
+        reply["error"] = "Processing failed. Review the file and settings, then retry."
     st.session_state.reply = reply
 
 

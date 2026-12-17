@@ -18,6 +18,10 @@ METHODS = {
 }
 
 
+class ReviewRequired(Invalid):
+    """A previously flagged direct field needs explicit review before release."""
+
+
 def integer(n, low, high):
     return type(n) is int and low <= n <= high
 
@@ -38,13 +42,15 @@ def validate(plan, width):
     if not isinstance(rules, list) or len(rules) != width:
         raise Invalid("Review all columns before processing.")
     for rule in rules:
-        if not isinstance(rule, dict) or set(rule) != {
+        if not isinstance(rule, dict) or set(rule) - {"falsePositive"} != {
             "role",
             "method",
             "width",
             "rare",
         }:
             raise Invalid("Review the column rules.")
+        if type(rule.get("falsePositive", False)) is not bool:
+            raise Invalid("Check the direct identifier review.")
         role, method = rule["role"], rule["method"]
         if (
             not isinstance(role, str)
@@ -90,6 +96,8 @@ def transform(value, method, width, reference):
 
 
 def run(table, plan, stamp, secret, info=None):
+    if not table.rows:
+        raise Invalid("There are no source records to assess.")
     rules = validate(plan, len(table.names))
     reference = date.fromisoformat(stamp[:10])
     info = info or profile(table)
@@ -110,6 +118,10 @@ def run(table, plan, stamp, secret, info=None):
     warnings = []
     for i in kept:
         rule = rules[i]
+        if info["columns"][i]["role"] == "Direct" and not rule.get("falsePositive"):
+            raise ReviewRequired(
+                f"Column {i + 1} was flagged as a direct identifier. Remove it or confirm a false positive before retaining it."
+            )
         try:
             values = [
                 transform(row[i], rule["method"], rule["width"], reference)
@@ -158,6 +170,14 @@ def run(table, plan, stamp, secret, info=None):
     ]
     before = assess(table.rows, quasi, sensitive, target)
     after = assess(output.rows, released_q, after_s, target, retained)
+    if (
+        output.rows
+        and released_q
+        and all(all(row[j] is None for row in output.rows) for j in released_q)
+    ):
+        warnings.append(
+            "All released grouping values are missing. A single group of blank values gives little evidence about linkage risk."
+        )
     if info["duplicates"]:
         warnings.append(
             "Duplicate rows contribute to group sizes. Record counts may overstate the number of distinct people."

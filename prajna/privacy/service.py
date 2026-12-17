@@ -8,7 +8,7 @@ import secrets
 from prajna.store import now
 from prajna.validation import Invalid
 
-from .engine import run
+from .engine import ReviewRequired, run
 from .profile import numeric, profile, read_table
 from .report import pdf
 
@@ -84,7 +84,13 @@ def privacy_request(store, command):
             stamp = saved["created"]
         else:
             return response
-        output, result = run(table, plan, stamp, secret, info)
+        try:
+            output, result = run(table, plan, stamp, secret, info)
+        except ReviewRequired as error:
+            # A legacy override can be reviewed without silently replaying or exporting it.
+            if action == "profile":
+                return {**response, "reviewPlan": plan, "reviewMessage": str(error)}
+            raise
         if action == "protect":
             db.execute(
                 """INSERT INTO privacy_runs(dataset,created,plan,secret,identifiers) VALUES(?,?,?,?,?)

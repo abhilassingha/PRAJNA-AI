@@ -13,15 +13,15 @@ def classes(rows, indices):
 
 
 def distance(counts, total, reference, reference_total):
-    # 1 - overlapping probability mass = half the L1 distance. Only visit local support.
-    return max(
-        0.0,
-        1
-        - sum(
-            min(count / total, reference[value] / reference_total)
-            for value, count in counts.items()
-        ),
+    """Categorical TV. Count overlap with a common denominator before dividing."""
+    if total == 0 or reference_total == 0:
+        return None
+    denominator = total * reference_total
+    overlap = sum(
+        min(count * reference_total, reference[value] * total)
+        for value, count in counts.items()
     )
+    return (denominator - overlap) / denominator
 
 
 def assess(rows, quasi, sensitive, target, source_indices=None):

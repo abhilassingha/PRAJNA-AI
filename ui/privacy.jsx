@@ -21,7 +21,18 @@ import { Empty, bytes, date } from "./dashboard";
 
 const num = (n) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 3 });
-const pct = (n) => (n == null ? "—" : (100 * n).toFixed(1) + "%");
+// Avoid rounding a small shortfall to perfect coverage or a nonzero distance to zero.
+function pct(n) {
+  if (n == null) return "—";
+  if (n > 0 && n < 0.001) return "<0.1%";
+  if (n > 0.999 && n < 1) return ">99.9%";
+  return (100 * n).toFixed(1) + "%";
+}
+function tv(n) {
+  if (n > 0 && n < 0.001) return "<0.001";
+  if (n > 0.999 && n < 1) return ">0.999";
+  return num(n);
+}
 const labels = ["Dataset overview", "Configure", "Assessment", "Export centre"];
 const methods = {
   Review: ["Remove"],
@@ -246,6 +257,11 @@ function Configure({ profile, plan, update, submit, busy }) {
       rules: rules.map((r, j) => (i === j ? { ...r, ...fields } : r)),
     });
   }
+  const needsReview = (r, i) =>
+    profile.columns[i].role === "Direct" && r.method !== "Remove";
+  const pendingReview = rules.some(
+    (r, i) => needsReview(r, i) && !r.falsePositive,
+  );
   const unknown = rules.filter((r) => r.role === "Review").length;
   return (
     <>
@@ -276,6 +292,19 @@ function Configure({ profile, plan, update, submit, busy }) {
                 <small>
                   {roleLabels[col.role]} · {col.reason}
                 </small>
+                {needsReview(r, i) && (
+                  <label class="ack">
+                    <input
+                      type="checkbox"
+                      aria-label={"Confirm false positive for " + col.name}
+                      checked={r.falsePositive === true}
+                      onChange={(e) =>
+                        patch(i, { falsePositive: e.target.checked })
+                      }
+                    />
+                    I verified this field is a false positive.
+                  </label>
+                )}
               </div>,
               <Select
                 label={"Classification for " + col.name}
@@ -284,12 +313,15 @@ function Configure({ profile, plan, update, submit, busy }) {
                 change={(role) =>
                   patch(i, {
                     role,
+                    falsePositive: false,
                     method:
-                      role === col.role
-                        ? col.method
-                        : ["Direct", "Review"].includes(role)
-                          ? "Remove"
-                          : "Keep",
+                      col.role === "Direct" || r.role === "Direct"
+                        ? "Remove"
+                        : role === col.role
+                          ? col.method
+                          : ["Direct", "Review"].includes(role)
+                            ? "Remove"
+                            : "Keep",
                     width: col.method === "Prefix" ? 3 : 10,
                     rare: 0,
                   })
@@ -302,6 +334,7 @@ function Configure({ profile, plan, update, submit, busy }) {
                 change={(method) =>
                   patch(i, {
                     method,
+                    falsePositive: false,
                     width: method === "Prefix" ? 3 : 10,
                     rare: method === "Remove" ? 0 : r.rare,
                   })
@@ -375,7 +408,7 @@ function Configure({ profile, plan, update, submit, busy }) {
       <section class="panel">
         <h3>
           <ShieldCheck />
-          Anonymisation workspace
+          Transformation workspace
         </h3>
         <div class="runbar">
           <div>
@@ -387,13 +420,15 @@ function Configure({ profile, plan, update, submit, busy }) {
             }{" "}
             grouping fields
             <small>
-              {unknown
-                ? unknown +
-                  " unclassified. Choose a classification for each field."
-                : "Running saves the latest assessment and preserves the source."}
+              {pendingReview
+                ? "Remove the flagged fields or confirm each false positive."
+                : unknown
+                  ? unknown +
+                    " unclassified. Choose a classification for each field."
+                  : "Running saves the latest assessment and preserves the source."}
             </small>
           </div>
-          <Next disabled={busy || unknown > 0} click={submit}>
+          <Next disabled={busy || unknown > 0 || pendingReview} click={submit}>
             Run assessment
           </Next>
         </div>
@@ -410,7 +445,7 @@ function Bars({ title, a, b }) {
         <div>
           <small>{i ? "After" : "Before"}</small>
           <span>
-            <i style={{ width: pct(v ?? 0) }} />
+            <i style={{ width: 100 * (v ?? 0) + "%" }} />
           </span>
           <b>{pct(v)}</b>
         </div>
@@ -509,8 +544,10 @@ function Assessment({ r, p }) {
         />
         <div class="caption">
           Groups use identical quasi-identifier combinations including missing
-          entries. Removed grouping fields count only before transformation. A
-          dash marks unavailable results.
+          entries. Minimum k counts rows, so repeated individuals can inflate
+          it. Matching groups can still reveal sensitive attributes. Removed
+          grouping fields count only before transformation. A dash marks
+          unavailable results.
         </div>
         <RiskRows stage="Before" metrics={a} />
         <RiskRows stage="After" metrics={b} />
@@ -527,7 +564,11 @@ function Assessment({ r, p }) {
               rows={attrs.map((n) => [
                 n,
                 ...["l", "t"].flatMap((key) =>
-                  stages.map((m) => num(metric(m, n, key))),
+                  stages.map((m) =>
+                    key === "t"
+                      ? tv(metric(m, n, key))
+                      : num(metric(m, n, key)),
+                  ),
                 ),
               ])}
             />
@@ -535,7 +576,9 @@ function Assessment({ r, p }) {
               Distinct l counts observed values per group, ignoring frequency
               and similarity. Categorical t is the largest total variation
               distance from the overall distribution at each stage (0–1, missing
-              included). Numeric and date fields have no t score.
+              included). It ignores category order. Both checks consider one
+              field at a time and can miss joint disclosure. Numeric and date
+              fields have no t score unless grouped into categories.
             </div>
           </>
         )}
@@ -566,7 +609,7 @@ function Assessment({ r, p }) {
             x.name,
             describe(x.before),
             describe(x.after),
-            num(x.shift),
+            tv(x.shift),
             num(r.masked[p.columns.findIndex((c) => c.name === x.name)]),
           ])}
         />
@@ -673,8 +716,10 @@ export function Privacy({ data, selected, go, send, busy, error, resetError }) {
   const load = () =>
     send({ action: "profile", id }, (value) => {
       receive(value);
-      setPlan(value.result?.plan ?? suggested(value.profile));
-      move(value.result ? 2 : 0);
+      setPlan(
+        value.result?.plan ?? value.reviewPlan ?? suggested(value.profile),
+      );
+      move(value.result ? 2 : value.reviewPlan ? 1 : 0);
     });
   useEffect(() => {
     if (file) load();
@@ -741,6 +786,11 @@ export function Privacy({ data, selected, go, send, busy, error, resetError }) {
                   </button>
                 ))}
               </div>
+              {response.reviewMessage && (
+                <Notice>
+                  Saved assessment needs a new review. {response.reviewMessage}
+                </Notice>
+              )}
               {step === 0 ? (
                 <Overview profile={p} file={file} />
               ) : step === 1 ? (

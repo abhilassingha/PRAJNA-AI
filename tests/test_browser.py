@@ -5,6 +5,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.request import urlopen
@@ -12,11 +13,22 @@ from urllib.request import urlopen
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+PRIVATE_MARKER = "QA_PRIVATE_452"
 ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
-def server(tmp_path_factory):
+def server_logs():
+    with tempfile.TemporaryFile() as logs:
+        yield logs
+        logs.seek(0)
+        output = logs.read()
+        assert PRIVATE_MARKER.encode() not in output
+        assert b"Uncaught app execution" not in output
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory, server_logs):
     db = tmp_path_factory.mktemp("workspace") / "browser.sqlite3"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -32,6 +44,8 @@ def server(tmp_path_factory):
             "--server.headless=true",
             f"--server.port={port}",
         ],
+        stdout=server_logs,
+        stderr=subprocess.STDOUT,
         cwd=ROOT,
         env=dict(os.environ, PRAJNA_DB=str(db)),
     )
@@ -60,6 +74,14 @@ def page(server):
     t = browser.new_page(viewport={"width": 1366, "height": 900})
     errors = []
     external = []
+    t.on(
+        "console",
+        lambda msg: (
+            errors.append("Leaked marker in browser console")
+            if PRIVATE_MARKER in msg.text
+            else None
+        ),
+    )
     t.on("pageerror", lambda e: errors.append(str(e)))
     t.on(
         "request",
@@ -264,3 +286,124 @@ def test_json_review_and_multiframe_download(page):
     with page.expect_download(timeout=15000) as download:
         page.get_by_text("Download JSON").click()
     assert json.loads(download.value.path().read_bytes()) == rows
+
+
+def test_review_error_redaction_and_pseudonymised_json_exports(page):
+    import json
+
+    from pypdf import PdfReader
+
+    def click(text):
+        page.get_by_text(text, exact=True).click()
+
+    def upload(raw):
+        page.locator("input[type=file]").set_input_files(
+            {"name": "review.json", "mimeType": "application/json", "buffer": raw}
+        )
+        click("Import dataset")
+
+    click("Import data")
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Review QA")
+    upload(b'{"patient_name":"' + PRIVATE_MARKER.encode() + b'"')
+    expect(page.get_by_role("alert")).to_contain_text("could not be validated")
+    expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
+    upload(
+        json.dumps(
+            [
+                {
+                    "patient_name": PRIVATE_MARKER,
+                    "dob": PRIVATE_MARKER,
+                    "city": "demo",
+                    "dx": dx,
+                }
+                for dx in [None, "X", "Y"]
+            ]
+        ).encode()
+    )
+    click("Open privacy")
+    click("Review columns")
+    click("Run assessment")
+    expect(page.get_by_role("alert")).to_contain_text("YYYY-MM-DD")
+    expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
+    page.get_by_label("Method for dob").select_option("Remove")
+    role = page.get_by_label("Classification for patient_name")
+    method = page.get_by_label("Method for patient_name")
+    role.select_option("Sensitive")
+    expect(method).to_have_value("Remove")
+    method.select_option("Keep")
+    expect(page.get_by_text("Run assessment")).to_be_disabled()
+    page.get_by_label("Confirm false positive for patient_name").check()
+    expect(page.get_by_text("Run assessment")).to_be_enabled()
+    role.select_option("Direct")
+    expect(method).to_have_value("Remove")
+    page.get_by_label("Add stable record tokens").check()
+    expect(page.locator(".privacy")).not_to_contain_text("Anonymisation")
+    click("Run assessment")
+    expect(page.locator(".notice")).to_contain_text("Pseudonymised output")
+    expect(page.locator(".privacy")).not_to_contain_text(PRIVATE_MARKER)
+    click("Export results")
+    expect(page.locator(".privacy")).to_contain_text("Pseudonymised dataset")
+    page.locator(".ack input").check()
+    for fmt in ("JSON", "CSV", "PDF"):
+        with page.expect_download() as download:
+            click("Download " + fmt)
+        path = download.value.path()
+        if fmt == "PDF":
+            text = " ".join(p.extract_text() for p in PdfReader(path).pages)
+            assert "Pseudonymised" in text and "anonymised" not in text.lower()
+        else:
+            text = path.read_text(encoding="utf-8-sig")
+            assert (
+                "record_token" in text
+                and "patient_name" not in text
+                and "dob" not in text
+            )
+            if fmt == "JSON":
+                records = json.loads(text)
+                assert len({r["record_token"] for r in records}) == 3
+                assert records[0]["dx"] is None
+        assert PRIVATE_MARKER not in text
+
+
+def test_almost_complete_k_coverage_is_not_displayed_as_complete(page):
+    page.get_by_text("Import data", exact=True).click()
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Coverage boundaries")
+    page.locator("input[type=file]").set_input_files(
+        {
+            "name": "groups.csv",
+            "mimeType": "text/csv",
+            "buffer": b"city\n" + b"north\n" * 49999 + b"south\n",
+        }
+    )
+    page.get_by_text("Import dataset", exact=True).click()
+    page.get_by_text("Open privacy", exact=True).click()
+    page.get_by_text("Review columns", exact=True).click()
+    page.get_by_text("Run assessment", exact=True).click()
+    expect(page.locator(".pstats b").nth(1)).to_have_text(">99.9%")
+    page.locator(".riskrows summary").last.click()
+    expect(page.locator(".riskrows").last.locator("td")).to_have_text(["50000", "1"])
+
+
+def test_search_shortcut_while_profiling(page):
+    page.get_by_text("Import data", exact=True).click()
+    page.locator("select").select_option(value="")
+    page.get_by_label("Project name").fill("Keyboard navigation")
+    page.locator("input[type=file]").set_input_files(ROOT / "samples/synthetic.csv")
+    page.get_by_text("Import dataset", exact=True).click()
+    expect(page.get_by_text("Open privacy", exact=True)).to_be_visible()
+    # Send the shortcut at the loading transition, even on a fast localhost run.
+    page.locator(".shell").evaluate("""shell => {
+        const observer = new MutationObserver(() => {
+            if (shell.querySelector('.loading')?.textContent.includes('Profiling')) {
+                observer.disconnect();
+                window.dispatchEvent(new KeyboardEvent('keydown', {key:'k',ctrlKey:true}));
+            }
+        });
+        observer.observe(shell,{childList:true,subtree:true});
+    }""")
+    page.get_by_text("Open privacy", exact=True).click()
+    expect(page.get_by_role("textbox", name="Search")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_text("Review columns", exact=True)).to_be_visible()
