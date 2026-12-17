@@ -3,17 +3,16 @@
 import base64
 import hashlib
 import os
-import threading
-from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
 
+from prajna.local_models import exclusive
+from prajna.local_models import lock as _lock
 from prajna.validation import Invalid
 
 MODEL = "all-MiniLM-L6-v2"
 WEIGHT_SHA256 = "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db"
 INDEX_VERSION = MODEL + ":" + WEIGHT_SHA256[:12] + ":1"
 DIM = 384
-_lock = threading.RLock()
 
 
 def model_path():
@@ -66,7 +65,7 @@ def _verify_files(folder):
             )
 
 
-@lru_cache(maxsize=1)
+@exclusive
 def _load():
     if not installed():
         raise Invalid(

@@ -1,3 +1,4 @@
+import Vision from "./vision";
 import Clinical from "./clinical";
 import { Privacy, Reports, finishDownload } from "./privacy";
 import { render } from "preact";
@@ -223,6 +224,10 @@ function App({ data, trigger }) {
       } else finishDownload(chunks, busy.format);
       return;
     }
+    if (r.vision) {
+      busy.complete?.(r.vision);
+      return;
+    }
     if (r.clinical) {
       if (r.clinical.indexed != null) {
         const token = Date.now() + "-" + Math.random();
@@ -360,12 +365,29 @@ function App({ data, trigger }) {
               <Projects {...actions} />
             ) : page === "Data Import" ? (
               <Import {...actions} />
+            ) : page === "Multimodal Vision" ? (
+              <Vision {...actions} key={selected || "vision"} />
             ) : page === "Clinical Intelligence" ? (
               <Clinical {...actions} key={selected || "clinical"} />
             ) : page === "Model Management" ? (
               <>
                 <h1>Model Management</h1>
-                <p>Local reference retrieval · CPU</p>
+                <p>Local image analysis and reference retrieval · CPU</p>
+                <section class="panel padded vision-model">
+                  <h3>
+                    {data.vision.name} · {data.vision.release}
+                  </h3>
+                  <p>
+                    {data.vision.installed
+                      ? "Local weights present. Checksum verified at load time."
+                      : "Install with python -m prajna.vision.install"}{" "}
+                    Frontal chest X-rays only. Experimental scores.
+                  </p>
+                  <small>Expected SHA-256 · {data.vision.sha256}</small>
+                  <button class="link" onClick={() => go("Multimodal Vision")}>
+                    Open PRAJÑA Vision <ArrowRight />
+                  </button>
+                </section>
                 <section class="panel padded">
                   <h3>all-MiniLM-L6-v2</h3>
                   <p>
@@ -528,6 +550,10 @@ function App({ data, trigger }) {
             </div>
           ) : (
             {
+              visionPrepare: "Validating image and preparing previews…",
+              visionRun: "Running local DenseNet-121…",
+              visionMap: "Preparing activation map…",
+              visionSearch: "Searching PRAJÑA Knowledge…",
               indexReference: "Reading PDF and preparing passages…",
               askLibrary: "Searching local passages…",
               analyseNote: "Extracting mentions…",

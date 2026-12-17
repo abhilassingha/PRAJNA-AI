@@ -32,9 +32,9 @@ export const engines = [
     name: "Multimodal Vision",
     icon: ScanLine,
     tone: "purple",
-    description: "Explore medical images and text relationships.",
+    description: "Explore chest X-ray scores and cited references.",
     formats: ["PNG", "JPG", "JPEG"],
-    milestone: 5,
+    milestone: 4,
   },
   {
     name: "Data Refinery",
@@ -42,7 +42,7 @@ export const engines = [
     tone: "amber",
     description: "Standardise and prepare datasets for AI training.",
     formats: ["PNG", "JPG", "JPEG"],
-    milestone: 4,
+    milestone: 5,
   },
 ];
 export const groups = [

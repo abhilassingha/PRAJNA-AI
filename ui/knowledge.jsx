@@ -1,4 +1,4 @@
-import { useState, useRef } from "preact/hooks";
+import { useState, useRef, useEffect } from "preact/hooks";
 import {
   BookOpen,
   FileText,
@@ -11,7 +11,7 @@ import {
 } from "lucide-preact";
 import { Empty, date } from "./dashboard";
 
-function Evidence({ value }) {
+function Evidence({ value, radiology }) {
   const { answer, message, hits } = value;
   return (
     <div class="evidence">
@@ -39,6 +39,7 @@ function Evidence({ value }) {
               <blockquote>{h.passage}</blockquote>
             </details>
           )}
+          {h.shortened && <small>Excerpt shortened</small>}
           <div class="citation">
             <BookOpen size={16} />
             <strong>{h.title}</strong> · PDF page {h.page}
@@ -46,6 +47,10 @@ function Evidence({ value }) {
           </div>
           <small>
             {[h.filename, h.chapter, h.section].filter(Boolean).join(" · ")}
+            {radiology &&
+              !h.chapter &&
+              !h.section &&
+              " · Chapter or section unavailable"}
           </small>
         </article>
       ))}
@@ -58,9 +63,26 @@ function Evidence({ value }) {
   );
 }
 
-export default function Knowledge({ data, send, resetError }) {
+export default function Knowledge({
+  data,
+  send,
+  resetError,
+  radiology = false,
+  suggestion,
+  onResult,
+}) {
   const [question, ask] = useState("");
-  const [value, set] = useState(null);
+  const [value, setValue] = useState(null);
+  function set(next) {
+    setValue(next);
+    onResult?.(next ? { question, ...next } : null);
+  }
+  useEffect(() => {
+    if (suggestion) {
+      ask(suggestion.text);
+      set(null);
+    }
+  }, [suggestion]);
   const [file, choose] = useState(null);
   const [problem, warn] = useState("");
   const [reading, read] = useState(false);
@@ -118,14 +140,41 @@ export default function Knowledge({ data, send, resetError }) {
           <section class="panel">
             <h3>
               <Search />
-              Medical question search
+              {radiology
+                ? "Radiology Knowledge search"
+                : "Medical question search"}
             </h3>
+            {radiology && (
+              <div class="caption">
+                PRAJÑA Knowledge · Shared library. Textbook excerpts provide
+                context and cannot confirm a finding in this image.
+                {!docs.some((d) => d.ready) && (
+                  <strong>
+                    {" "}
+                    No indexed evidence is available. Add an authorised PDF
+                    below.
+                  </strong>
+                )}
+                {!ready && (
+                  <strong>
+                    {" "}
+                    MiniLM missing. Install the pinned dependencies to search.
+                  </strong>
+                )}
+              </div>
+            )}
             <form
               class="ask"
               onSubmit={(e) => {
                 e.preventDefault();
                 set(null);
-                send({ action: "askLibrary", question }, set);
+                send(
+                  {
+                    action: radiology ? "visionSearch" : "askLibrary",
+                    question,
+                  },
+                  set,
+                );
               }}
             >
               <input
@@ -151,11 +200,12 @@ export default function Knowledge({ data, send, resetError }) {
               </button>
             </form>
             {value ? (
-              <Evidence value={value} />
+              <Evidence value={value} radiology={radiology} />
             ) : (
               <div class="caption">
-                Searches the shared local library. Answers are source excerpts
-                with page references. No generated medical advice.
+                {radiology
+                  ? "Choose a score to fill the question or ask about a sign, modality or anatomical landmark."
+                  : "Searches the shared local library. Answers are source excerpts with page references. No generated medical advice."}
               </div>
             )}
           </section>

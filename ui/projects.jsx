@@ -104,6 +104,14 @@ export function Projects({ data, selected, go, create, remove }) {
                   Open privacy
                 </button>
               )}
+              {["PNG", "JPG", "JPEG"].includes(f.kind) && (
+                <button
+                  class="link"
+                  onClick={() => go("Multimodal Vision", f.id)}
+                >
+                  Open vision
+                </button>
+              )}
               {f.kind === "TXT" && (
                 <button
                   class="link"

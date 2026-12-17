@@ -11,6 +11,9 @@ from prajna.clinical import documents, model, notes, service
 from prajna.privacy.service import privacy_request
 from prajna.store import Store
 from prajna.validation import Invalid
+from prajna.vision import model as vision_model
+from prajna.vision import service as vision
+from prajna.vision.images import MODALITIES
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.getenv("PRAJNA_DB", ROOT / ".data" / "workspace.sqlite3"))
@@ -35,7 +38,9 @@ def handle_command():
         # Only keep unfinished downloads in this browser session. Each frame stays
         # below the Streamlit message limit even for wide JSON exports.
         remainder = st.session_state.pop("download", None)
-        if action in (
+        if action in ("visionPrepare", "visionRun", "visionMap", "visionSearch"):
+            reply["vision"] = vision.handle(Store(DB), command, st.session_state)
+        elif action in (
             "analyseNote",
             "saveReview",
             "indexReference",
@@ -84,13 +89,19 @@ workspace = st.components.v2.component(
     js=(ROOT / "ui/workspace.js").read_text(),
     css=(ROOT / "ui/style.css").read_text()
     + (ROOT / "ui/privacy.css").read_text()
-    + (ROOT / "ui/clinical.css").read_text(),
+    + (ROOT / "ui/clinical.css").read_text()
+    + (ROOT / "ui/vision.css").read_text(),
 )
 workspace(
     key="workspace",
     on_command_change=handle_command,
     data={
         **data,
+        "vision": {
+            **vision_model.metadata(),
+            "installed": vision_model.WEIGHTS.is_file(),
+            "modalities": list(MODALITIES),
+        },
         "clinical": {
             "categories": list(notes.TERMS),
             "assertions": notes.ASSERTIONS,

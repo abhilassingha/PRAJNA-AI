@@ -1,6 +1,6 @@
 # PRAJÑA AI · प्रज्ञा
 
-A local medical data research workspace. Milestone 3 adds PRAJÑA Clinical for reviewing clinical notes and PRAJÑA Knowledge for searching authorised references within Clinical. The same app includes projects, validated imports and PRAJÑA Privacy.
+A local medical data research workspace. Milestone 4 adds PRAJÑA Vision for viewing medical images, exploring experimental frontal chest X-ray scores and searching the same PRAJÑA Knowledge library used by Clinical. Projects, validated imports and PRAJÑA Privacy remain in the same application.
 
 **Use synthetic clinical data and authorised non-confidential references only.** This single-user prototype has no sign-in, encryption at rest or clinical validation. Anyone with access to the running app can manage all projects. It makes no compliance or diagnostic claims.
 
@@ -10,17 +10,18 @@ A local medical data research workspace. Milestone 3 adds PRAJÑA Clinical for r
 
 ## Start the app
 
-From the repository root, with Python 3.11 installed, run the following once. Prepare the environment while online. The requirements include the embedding model weights. On Linux x86-64 install the CPU build of PyTorch first to avoid CUDA downloads. On Apple Silicon use a native arm64 Python and skip the Linux-only line.
+From the repository root, with Python 3.11 installed, run the following once. Prepare the environment while online. The requirements include the MiniLM embedding weights. The final setup command installs the separate chest X-ray model. On Linux x86-64 install the CPU builds of PyTorch and Torchvision first to avoid CUDA downloads. On Apple Silicon use a native arm64 Python and skip the Linux-only line.
 
 ```sh
 python3.11 -m venv .venv
 # Linux x86-64 only
-.venv/bin/python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
 # All platforms
 .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m prajna.vision.install
 ```
 
-For optional English OCR, install Tesseract with English language data. Check the model before going offline using the [technical guide](docs/clinical.md#offline-setup). No further model download is required.
+For optional English OCR, install Tesseract with English language data. Before disconnecting, check [MiniLM](docs/clinical.md#offline-setup) and the [chest classifier](docs/vision.md#install-and-verify). The running app never downloads model weights. Missing chest weights disable scoring while leaving the image viewer and other engines available.
 
 Start each session with the following command from the same directory.
 
@@ -59,7 +60,19 @@ Direct fields are removed. A reviewer correcting an automatic direct-identifier 
 
 [Clinical workspace](docs/clinical.png) · [Cited search result](docs/knowledge.png) · [Architecture, offline installation and limitations](docs/clinical.md)
 
+## Try Vision with a synthetic image
+
+1. Open **Multimodal Vision**. Choose [the synthetic chest phantom](samples/chest-phantom.png), select **Chest X-ray · Frontal PA / AP**, confirm the input and choose **Prepare image**. This geometric test image has no clinical meaning.
+2. Inspect the original preview, contrast view and square crop. Choose **Run chest analysis** and select **Effusion** in the score list. Compare the input crop, class activation map and overlay. The bars are uncalibrated experimental scores. Bright areas cannot establish pathology.
+3. In **Upload and index**, select [the original teaching cards](samples/radiology-demo.pdf), confirm permission and index once. The shared library also accepts authorised radiology textbooks, papers and guidelines in PDF format.
+4. Search the prefilled question “What is effusion?” Verify the excerpt in *Radiology teaching cards*, Chest radiography, Pleura, **PDF page 2**. The citation describes the term and cannot confirm any finding in the image.
+5. Try **Vision JSON** and **Overlay PNG**. In a library containing only the demo cards, ask “What is a wrist fracture?” to see the insufficient-evidence response.
+
+[Image viewer](docs/vision.png) · [Scores, activation and citation](docs/vision-analysis.png) · [Model, checksums, safety and test instructions](docs/vision.md)
+
 ## Supported inputs
+
+Vision accepts temporary PNG, JPEG or selected single-frame DICOM files up to 16 MiB and 16 megapixels. It can also open existing project images. Only frontal chest radiographs have model scoring. CT, MRI, ultrasound and histopathology have image viewing and preprocessing only. Use no identifiable images. In a hosted session, use synthetic inputs only.
 
 Clinical accepts pasted notes and UTF-8 TXT up to 50,000 characters and 500 mentions. Knowledge accepts authorised PDFs up to 30 MiB and 1,000 pages through its own upload form. The following limits apply to **Data Import** for projects.
 
@@ -80,6 +93,7 @@ Tables support 1–50,000 records and up to 256 fields. These checks do not esta
 - `prajna/validation.py` checks filenames, limits and file structure. `prajna/store.py` manages SQLite transactions, SHA-256 duplicate checks within each project and cascading deletion.
 - `prajna/privacy/` separates profiling, transformation, metrics, reporting and orchestration. The app adds a `privacy_runs` table to existing databases at startup. The latest plan per file replaces the previous assessment. The source stays unchanged.
 - `prajna/clinical/` handles source spans, reviewed annotations, PDF extraction, optional OCR and local semantic search. SQLite stores reviews, reference metadata, extracted passages and embeddings. FAISS searches the saved vectors on CPU. Knowledge returns source excerpts with physical PDF page numbers. No generative model is required.
+- `prajna/vision/` handles temporary image decoding, preprocessing, DenseNet-121 inference and class activation maps. It uses the existing Knowledge pipeline for reference retrieval. `prajna/local_models.py` serialises inference and releases the previous network before loading another.
 - The default database is `.data/workspace.sqlite3`. Override its path with `PRAJNA_DB`. Original project file bytes including metadata are stored unencrypted on the host. In cloud sessions this is the cloud computer. Keep the database outside `static/` and out of source control. Deletion removes database records, with no guarantee of erasure from snapshots, backups or memory.
 - `ui/` contains Preact source, styles, the npm lockfile and the prebuilt `workspace.js`. Static assets are in `static/`, with dependency notices in `licenses/`. The brain illustration is decorative, generated artwork.
 - Recent activity is derived from existing projects, files and latest privacy assessments. Deleting an item also removes its activity. System status reflects the last server response. Use **System online → Refresh** for a new snapshot. Browser theme is stored locally.
@@ -94,7 +108,7 @@ npm ci --prefix ui
 npm run build --prefix ui
 ```
 
-Run the tests from the repository root. Skip the Chromium download if the system already provides a `chromium` executable.
+Install the Vision weights as above before the full test run. Run the tests from the repository root. Skip the Chromium download if the system already provides a `chromium` executable.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
@@ -106,6 +120,8 @@ The tests use temporary databases. The browser suite starts its own server on a 
 
 Clinical tests cover entity and assertion rules, corrections and persistence. Knowledge tests use real local embeddings and FAISS, a cold start with network calls blocked, synthetic PDFs, page citations, an unsupported question and an English scan. Install English Tesseract to run the scan test. Without it, that test skips. Browser tests also exercise clinical review, JSON download, PDF indexing, retrieval and deletion.
 
+The [Milestone 4 verification](docs/vision.md#milestone-4-linux-results) passed 190 tests in a clean Linux environment, including 37 Vision tests and 18 Chromium integration tests. No tests failed or skipped.
+
 The [Milestone 3 quality gate](docs/clinical.md#milestone-3-quality-gate) passed 151 tests on Linux, including 16 Chromium integration tests, with no failures or skips. These checks used synthetic fixtures.
 
 ## Milestones and limitations
@@ -115,6 +131,7 @@ The [Milestone 3 quality gate](docs/clinical.md#milestone-3-quality-gate) passed
 | Complete · 1 | Dashboard, ten destinations, search, themes, local projects, validated imports, database persistence and deletion |
 | Complete · 2 | CSV and flat JSON privacy assessments, editable classifications, suppression, generalisation, statistical checks, utility comparison and CSV, JSON and PDF downloads |
 | Complete · 3 | Clinical note review and JSON export, local Knowledge library, PDF and OCR extraction, semantic retrieval and page-cited excerpts |
-| Remaining · 4–6 | Dataset refinery, multimodal retrieval, cross-engine reports and expanded model management |
+| Complete · 4 | Vision image viewer, experimental frontal chest X-ray scores and overlays, shared radiology references, JSON and PNG exports |
+| Remaining · 5–6 | Dataset refinery, cross-engine reports and expanded model management |
 
 Clinical uses a limited English vocabulary and context rules. The general-purpose embedding model and answer filters can miss relevant passages or surface irrelevant ones. Verify every excerpt against the original. Model Management shows local installation status. Linux Chromium viewport checks cover 390–1440 px for the dashboard and include a tablet-width privacy workflow. Native Safari, a physical iPad and fully disconnected Apple M3 operation still need verification. A browser reload returns to Overview and clears unsaved input. There is no concurrent editing or multi-user access control.

@@ -593,3 +593,82 @@ def test_cancel_index_in_browser(page):
     page.locator(".engine").nth(1).click()
     page.get_by_text("PRAJÑA Knowledge", exact=True).click()
     expect(page.get_by_text("Your library is empty")).to_be_visible()
+
+
+def test_vision_image_to_citations_and_exports(page):
+    import json
+
+    from PIL import Image
+
+    page.locator(".engine").nth(2).click()
+    page.get_by_label("Medical image").set_input_files(
+        ROOT / "samples/chest-phantom.png"
+    )
+    page.get_by_label("Modality", exact=True).select_option("Chest X-ray")
+    page.get_by_label("I have permission to use").check()
+    page.get_by_text("Prepare image", exact=True).click()
+    expect(page.get_by_alt_text("Original preview")).to_be_visible()
+    page.get_by_text("Contrast", exact=True).click()
+    expect(page.get_by_alt_text("Enhanced grayscale")).to_be_visible()
+    page.get_by_text("Run chest analysis", exact=True).click()
+    expect(page.locator(".v-scores button")).to_have_count(18, timeout=60000)
+    page.locator(".v-scores button").filter(has_text="Effusion").click()
+    expect(page.get_by_label("Medical question")).to_have_value("What is effusion?")
+    expect(page.get_by_alt_text("Overlay", exact=True)).to_be_visible()
+    expect(page.locator(".vision")).to_contain_text("No indexed evidence")
+    page.locator(".indexer input[type=file]").set_input_files(
+        ROOT / "samples/radiology-demo.pdf"
+    )
+    page.get_by_label("I have permission to store").check()
+    page.get_by_text("Index document", exact=True).click()
+    expect(page.get_by_text("Radiology teaching cards", exact=True)).to_be_visible(
+        timeout=60000
+    )
+    page.locator(".ask button").click()
+    expect(page.locator(".evidence")).to_contain_text("PDF page 2", timeout=15000)
+    expect(page.locator(".evidence")).to_contain_text("Chest radiography · Pleura")
+    expect(page.locator(".evidence blockquote").first).to_have_text(
+        "Pleural effusion is fluid in the pleural space."
+    )
+    for width in [1440, 820, 390]:
+        page.set_viewport_size({"width": width, "height": 960})
+        assert page.locator(".shell main").evaluate(
+            "e=>e.scrollWidth<=e.clientWidth+1"
+        ), width
+        expect(page.locator(".v-maps img").last).to_be_visible()
+    with page.expect_download() as download:
+        page.get_by_text("Vision JSON", exact=True).click()
+    report = json.loads(download.value.path().read_text())
+    assert report["analysis"]["selected"] == "Effusion"
+    assert report["references"]["hits"][0]["page"] == 2
+    assert "data:image" not in json.dumps(report)
+    with page.expect_download() as overlay:
+        page.get_by_text("Overlay PNG", exact=True).click()
+    with Image.open(overlay.value.path()) as im:
+        assert im.size == (224, 224)
+    page.get_by_label("Medical question").fill("What is a wrist fracture?")
+    page.locator(".ask button").click()
+    expect(page.locator(".evidence")).to_contain_text(
+        "do not contain sufficient evidence"
+    )
+    page.get_by_label("Delete Radiology teaching cards").click()
+    page.get_by_text("Remove reference", exact=True).click()
+    expect(page.get_by_text("Your library is empty")).to_be_visible()
+    page.get_by_label("Modality", exact=True).select_option("MRI")
+    expect(page.locator(".v-scores")).to_have_count(0)
+    page.get_by_label("I have permission to use").check()
+    page.get_by_text("Prepare image", exact=True).click()
+    expect(page.get_by_text("Viewer only.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Run chest analysis", exact=True)).to_be_disabled()
+
+
+def test_vision_invalid_file_redacted(page):
+    page.locator(".engine").nth(2).click()
+    page.get_by_label("Medical image").set_input_files(
+        {"name": "bad.png", "mimeType": "image/png", "buffer": PRIVATE_MARKER.encode()}
+    )
+    page.get_by_label("Modality", exact=True).select_option("Chest X-ray")
+    page.get_by_label("I have permission to use").check()
+    page.get_by_text("Prepare image", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("Invalid or unsupported image")
+    expect(page.get_by_role("alert")).not_to_contain_text(PRIVATE_MARKER)
