@@ -62,7 +62,7 @@ Direct fields are removed. A reviewer correcting an automatic direct-identifier 
 
 ## Try Vision with a synthetic image
 
-1. Open **Multimodal Vision**. Choose [the synthetic chest phantom](samples/chest-phantom.png), select **Chest X-ray · Frontal PA / AP**, confirm the input and choose **Prepare image**. This geometric test image has no clinical meaning.
+1. Open **Multimodal Vision**. Choose [the synthetic chest phantom](samples/chest-phantom.png), select **Chest X-ray · PA / AP or phantom demo**, confirm the input and choose **Prepare image**. Check that the viewer says **Synthetic phantom**. This geometric test image has no clinical meaning.
 2. Inspect the original preview, contrast view and square crop. Choose **Run chest analysis** and select **Effusion** in the score list. Compare the input crop, class activation map and overlay. The bars are uncalibrated experimental scores. Bright areas cannot establish pathology.
 3. In **Upload and index**, select [the original teaching cards](samples/radiology-demo.pdf), confirm permission and index once. The shared library also accepts authorised radiology textbooks, papers and guidelines in PDF format.
 4. Search the prefilled question “What is effusion?” Verify the excerpt in *Radiology teaching cards*, Chest radiography, Pleura, **PDF page 2**. The citation describes the term and cannot confirm any finding in the image.
@@ -120,7 +120,7 @@ The tests use temporary databases. The browser suite starts its own server on a 
 
 Clinical tests cover entity and assertion rules, corrections and persistence. Knowledge tests use real local embeddings and FAISS, a cold start with network calls blocked, synthetic PDFs, page citations, an unsupported question and an English scan. Install English Tesseract to run the scan test. Without it, that test skips. Browser tests also exercise clinical review, JSON download, PDF indexing, retrieval and deletion.
 
-The [Milestone 4 verification](docs/vision.md#milestone-4-linux-results) passed 190 tests in a clean Linux environment, including 37 Vision tests and 18 Chromium integration tests. No tests failed or skipped.
+The [Milestone 4 quality gate](docs/vision.md#milestone-4-linux-results) verified all 190 original tests and added three upload safety cases. The final Linux run passed 193 tests, including 40 Vision tests and 18 Chromium integration tests. No tests failed or skipped.
 
 The [Milestone 3 quality gate](docs/clinical.md#milestone-3-quality-gate) passed 151 tests on Linux, including 16 Chromium integration tests, with no failures or skips. These checks used synthetic fixtures.
 

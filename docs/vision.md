@@ -58,6 +58,8 @@ Use the dedicated Vision upload for one still image up to 16 MiB, with each side
 
 There is no automatic modality detection. Confirm the modality and view before submitting. For chest DICOM, supplied body part and projection tags must agree with supported chest and frontal views. Missing tags cannot establish that the selection is correct. A mislabeled raster can still yield meaningless scores.
 
+The bundled phantom uses the chest workflow for demonstration. Earlier versions showed the selected modality as the source in JSON and left the demo overlay unlabelled. Vision now identifies the fixture by its exact dimensions and decoded grayscale pixel hash, even after a rename or lossless re-encoding. The viewer, score panel, activation panel and exports identify it as synthetic. Resizing, lossy compression or other pixel changes can prevent recognition. This check cannot identify arbitrary synthetic images.
+
 ### DICOM limits
 
 The reader supports a subset of Part 10 `.dcm` and `.dicom` files. It accepts single-frame, uncompressed explicit or implicit little-endian MONOCHROME1 or MONOCHROME2 images with 8 or 16 allocated bits. It checks bit fields, dimensions and payload size, applies rescale slope/intercept and the first linear window if supplied, otherwise scales the intensity range, and inverts MONOCHROME1 for display. Only technical fields such as modality, bit depth, polarity, window method and chest view are shown.
@@ -90,11 +92,13 @@ Vision displays up to three short excerpts, each at most 420 characters from the
 
 ## Data handling and exports
 
-Keep Streamlit on a trusted local machine. In cloud workspaces the browser sends uploads to the cloud computer running Streamlit. Use only synthetic inputs there. No external imaging service receives data. Use only authorised, identifier-free materials. The DICOM reader rejects a populated patient name, ID, birth date or address, or a declared burned-in annotation. These checks cannot reliably detect identifiers in pixels, filenames, unexamined tags or free text. Vision provides no de-identification guarantee.
+Keep Streamlit on a trusted local machine. In cloud workspaces the browser sends uploads to the cloud computer running Streamlit. Use only synthetic inputs there. No external imaging service receives data. Use only authorised, identifier-free materials. The DICOM reader rejects a populated patient name, ID, birth date or address. A supplied `BurnedInAnnotation` must decode to a single `NO`. The previous check missed padded or conflicting affirmative values. A missing flag is allowed and gives no assurance about pixel content. These checks cannot reliably detect identifiers in pixels, filenames, unexamined tags or free text. Vision provides no de-identification guarantee.
 
 Temporary uploads are not written to the project database. Previews and temporary data can remain in browser or server session memory. A new preparation replaces the previous session crop and maps. Opening an existing project image leaves its original bytes intact. Project files and indexed reference text remain unencrypted in SQLite.
 
 **Vision JSON** contains the image digest, dimensions, limited technical metadata, quality measurements, model version and scores when run, and the current search question and citation data when available. It excludes image bytes. **Overlay PNG** contains the image crop and can show identifiers in the pixels. Keep exports private. Follow document permissions for all excerpts.
+
+For the bundled sample, JSON marks `source.syntheticPhantom` as true, sets `source.modality` to “Synthetic phantom” and records the selected workflow separately. The sample overlay download adds a labelled 24-pixel footer below the 224 × 224 overlay. The model input and preview remain unchanged. Other overlay downloads stay 224 × 224.
 
 ## Verification
 
@@ -106,19 +110,25 @@ Install the [development dependencies and Chromium](../README.md#development-and
 .venv/bin/python -m pytest -q
 ```
 
-The software checks use synthetic fixtures. A separate conversion check compared the 18 raw sigmoid outputs with TorchXRayVision 1.5.7 using the same weights and a deterministic 224 × 224 input. They matched on the tested Linux CPU. This checks the network conversion only.
+The software checks use synthetic fixtures. An independent comparison loaded the pinned original checkpoint with TorchXRayVision 1.5.7 and the converted file with PRAJÑA. All 727 state tensors and the ordering of all 18 labels matched, allowing for spacing and capitalisation. The comparison used the phantom crop, NumPy random bytes from seed 912 and a horizontal grayscale ramp, each 224 × 224 with identical input scaling.
+
+On the tested Linux CPU, the maximum absolute difference across 54 raw sigmoid comparisons was **0.0**. The upstream pretrained model applies operating-point normalisation by default. Applying its `op_norm` to PRAJÑA scores for comparison also reproduced the upstream default outputs with maximum absolute difference **0.0**. The UI displays the uncalibrated sigmoid scores before that remapping. This verifies conversion on those inputs only.
 
 ### Milestone 4 Linux results
 
-The final run on Linux x86-64 with Python 3.11.18 and pytest 9.2.0 used a clean Python environment with the project and development dependencies. **190 passed, 0 failed, 0 skipped** in 117.45 seconds.
+The quality gate used a fresh Linux x86-64 environment with Python 3.11.18, pytest 9.2.0 and CPU PyTorch 2.8.0. A clean archive of GitHub main at `05e1006d5abad1871242048d57eb679aa0715640` passed all **190 original tests** in 112.81 seconds. The final run retained every original test ID and added two ambiguous DICOM flag cases and one upload safety test. **193 passed, 0 failed, 0 skipped** in 114.19 seconds.
 
 | Module | Tests passed |
 | --- | ---: |
-| Vision | 37 |
+| Vision | 40 |
 | Knowledge | 25 |
 | Clinical | 22 |
 | Privacy | 61 |
 | Storage and validation | 27 |
 | Chromium integration across all workspaces | 18 |
 
-The browser workflow verified image preparation, switching scores and overlays, indexing the demo PDF, finding the page 2 excerpt, exporting JSON and PNG, an unsupported question and the MRI viewer restriction. Layout checks used 1440, 820 and 390 pixel widths. The browser tests observed no off-host HTTP or WebSocket requests. A separate Python audit hook blocked nonlocal connections during the suite and recorded no external attempts. This covers the exercised paths. Physical mobile devices and Apple M3 were not tested.
+The Chromium tests verified phantom labelling, uncalibrated scores, activation maps, the page 2 reference and its context warning, JSON and PNG exports, an unsupported question and viewer-only restrictions for CT, MRI, ultrasound and histopathology. Layout checks used 1440, 820 and 390 pixel widths. An additional browser check outside the suite verified rejection of a synthetic DICOM containing a patient name, technical metadata in JSON and a clean PNG metadata dictionary. All six sample files retained their original hashes.
+
+The browser tests observed no console errors or off-host HTTP or WebSocket requests. A Python audit hook blocked nonlocal socket connections and DNS lookups during the suite and recorded no external attempts. This covers the exercised paths after installing the weights. Physical mobile devices and Apple M3 were not tested.
+
+In a separate single-process CPU check, four rounds of MiniLM encoding followed by DenseNet inference released the previous network on all seven switches, verified by weak references. Peak observed resident memory was 661.6 MiB including the Python runtime and libraries. The crop and activation arrays used 53,704 bytes together. That measurement excludes the browser, Streamlit session overhead and concurrent users. Opening a different page alone does not evict a model. Loading the next network triggers eviction.

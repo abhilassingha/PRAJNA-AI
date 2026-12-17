@@ -13,6 +13,8 @@ import Knowledge from "./knowledge";
 
 const warning =
   "Experimental research only. Scores are not diagnoses or calibrated clinical probabilities. A radiologist must interpret the original image.";
+const demoNotice =
+  "Synthetic phantom. Demonstration only. The image and scores have no clinical meaning.";
 function download(report) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -151,11 +153,13 @@ function Upload({ data, selected, send, resetError, clear, prepared }) {
               setMode(e.target.value);
             }}
           >
-            <option value="">Select image type</option>
+            <option value="">Select image workflow</option>
             {data.vision.modalities.map((m) => (
               <option value={m}>
                 {m}
-                {m === "Chest X-ray" ? " · Frontal PA / AP" : " · Viewer only"}
+                {m === "Chest X-ray"
+                  ? " · PA / AP or phantom demo"
+                  : " · Viewer only"}
               </option>
             ))}
           </select>
@@ -172,7 +176,7 @@ function Upload({ data, selected, send, resetError, clear, prepared }) {
             }}
           />
           I have permission to use this identifier-free image and have verified
-          the selected modality and view.
+          the modality and view or selected the synthetic demo.
         </label>
         {problem && <div role="alert">{problem}</div>}
         <button
@@ -197,7 +201,7 @@ function Viewer({ image }) {
     <section class="panel v-viewer">
       <h3>
         <Picture />
-        Image viewer{" "}
+        {image?.syntheticPhantom ? "Synthetic phantom" : "Image viewer"}{" "}
         {image && (
           <small>
             {image.format} · {image.width} × {image.height}
@@ -273,7 +277,12 @@ function Analysis({ image, model, analysis, run, choose }) {
         AI analysis <small>Experimental</small>
       </h3>
       <div class="padded">
-        <strong>DenseNet-121 · Frontal chest X-ray</strong>
+        <strong>
+          DenseNet-121 ·{" "}
+          {image?.syntheticPhantom
+            ? "Synthetic phantom demo"
+            : "Frontal chest X-ray"}
+        </strong>
         <p>
           {model.name} · {model.release} · CPU
         </p>
@@ -285,7 +294,7 @@ function Analysis({ image, model, analysis, run, choose }) {
         )}
         {image && !image.eligible && (
           <p class="gold">
-            {image.modality !== "Chest X-ray"
+            {image.workflow !== "Chest X-ray"
               ? "Viewer only. No classifier for this modality."
               : "Input unsuitable for analysis."}
           </p>
@@ -301,9 +310,9 @@ function Analysis({ image, model, analysis, run, choose }) {
         ) : (
           <>
             <small>
-              Independent sigmoid scores. Uncalibrated, with no positive cutoff.
-              Select a label to inspect its activation and fill the reference
-              question.
+              Uncalibrated research scores. Independent sigmoid outputs with no
+              positive cutoff. Select a label to inspect its activation and fill
+              the reference question.
             </small>
             <div class="v-scores">
               {rows.map(([name, n]) => (
@@ -344,7 +353,10 @@ function Maps({ image, analysis }) {
         Explainability viewer
       </h3>
       <div class="padded">
-        <strong>{analysis.finding} · Class activation map</strong>
+        <strong>
+          {image.syntheticPhantom && "Synthetic phantom · "}
+          {analysis.finding} · Class activation map
+        </strong>
         {map.heatmap ? (
           <>
             <div class="v-maps">
@@ -379,6 +391,7 @@ function Maps({ image, analysis }) {
 export default function Vision(props) {
   const { data, send, error } = props;
   const [image, setImage] = useState(null);
+  const notice = image?.syntheticPhantom ? demoNotice : warning;
   const [analysis, result] = useState(null);
   const [suggestion, suggest] = useState(null);
   const [evidence, cite] = useState(null);
@@ -414,8 +427,17 @@ export default function Vision(props) {
       warnings,
     } = image;
     download({
-      notice: warning,
-      source: { format, modality, width, height, metadata, sha256: digest },
+      notice,
+      source: {
+        format,
+        modality,
+        syntheticPhantom: image.syntheticPhantom,
+        workflow: image.workflow,
+        width,
+        height,
+        metadata,
+        sha256: digest,
+      },
       quality: { mean, contrast, warnings },
       analysis: analysis
         ? {
@@ -441,7 +463,7 @@ export default function Vision(props) {
           Local processing · CPU
         </span>
       </div>
-      <div class="caution">{warning}</div>
+      <div class="caution">{notice}</div>
       {error && (
         <div class="caution v-error" role="alert">
           {error}
@@ -473,8 +495,12 @@ export default function Vision(props) {
                 {analysis?.map.overlay && (
                   <a
                     class="secondary"
-                    href={analysis.map.overlay}
-                    download="experimental-activation-overlay.png"
+                    href={analysis.map.download || analysis.map.overlay}
+                    download={
+                      image.syntheticPhantom
+                        ? "synthetic-phantom-activation.png"
+                        : "experimental-activation-overlay.png"
+                    }
                   >
                     Overlay PNG
                   </a>

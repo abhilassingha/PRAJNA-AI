@@ -1,13 +1,14 @@
 """In-memory decoding with bounded dimensions and allowlisted display metadata."""
 
 import base64
+import hashlib
 import io
 import math
 import warnings
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps, ImageStat
+from PIL import Image, ImageDraw, ImageOps, ImageStat
 
 from prajna.validation import MAX_PIXELS, Invalid, label
 
@@ -20,6 +21,8 @@ MODALITIES = {
     "Histopathology": ("SM", "GM"),
 }
 LIMIT = 16 * 1024**2
+# Decoded grayscale pixels of samples/chest-phantom.png, independent of filename.
+PHANTOM_SHA256 = "a2009fe35b70bc7f6fb7ecb7428c1740dac5840c82f6ff2c506a97c8b58fbd4f"
 
 
 def dimensions(w, h):
@@ -84,10 +87,10 @@ def _dicom(raw, modality):
         or ds.get("PatientID")
         or ds.get("PatientBirthDate")
         or ds.get("PatientAddress")
-        or ds.get("BurnedInAnnotation") == "YES"
+        or ds.get("BurnedInAnnotation", "NO") != "NO"
     ):
         raise Invalid(
-            "Identifying fields or declared burned-in annotations detected. Use a synthetic or de-identified image."
+            "Identifying fields or unsafe annotation flag. Use a synthetic or de-identified image."
         )
     if ds.get("PresentationIntentType") == "FOR PROCESSING":
         raise Invalid("Use a presentation-ready DICOM image.")
@@ -216,6 +219,9 @@ def prepare(name, raw, modality):
     side = min(w, h)
     left, top = w // 2 - side // 2, h // 2 - side // 2
     gray = im.convert("L")
+    phantom = (w, h) == (576, 640) and hashlib.sha256(
+        gray.tobytes()
+    ).hexdigest() == PHANTOM_SHA256
     view = gray.crop((left, top, left + side, top + side)).resize(
         (224, 224), Image.Resampling.BILINEAR
     )
@@ -239,7 +245,9 @@ def prepare(name, raw, modality):
         "format": fmt,
         "width": w,
         "height": h,
-        "modality": modality,
+        "modality": "Synthetic phantom" if phantom else modality,
+        "workflow": modality,
+        "syntheticPhantom": phantom,
         "metadata": meta,
         "preview": png(im),
         "enhanced": png(enhanced),
@@ -251,7 +259,7 @@ def prepare(name, raw, modality):
     }, np.array(view)
 
 
-def explain(pixels, activation):
+def explain(pixels, activation, *, phantom=False):
     # Normalise positive support only, never paint arbitrary colour on a flat map.
     intensity = np.maximum(activation, 0)
     if float(np.ptp(intensity)) <= 1e-8:
@@ -264,8 +272,21 @@ def explain(pixels, activation):
     colors = np.array([[14, 24, 49], [39, 113, 167], [232, 94, 52], [255, 229, 115]])
     heat = np.stack([np.interp(level, stops, c) for c in colors.T], axis=-1)
     alpha = 0.72 * level[:, :, None]
-    overlay = pixels[:, :, None] * (1 - alpha) + heat * alpha
-    return {
+    overlay = (pixels[:, :, None] * (1 - alpha) + heat * alpha).astype(np.uint8)
+    result = {
         "heatmap": png(heat.astype(np.uint8)),
-        "overlay": png(overlay.astype(np.uint8)),
+        "overlay": png(overlay),
     }
+    if phantom:
+        # Label the standalone download outside the unmodified 224-pixel crop.
+        labelled = Image.new("RGB", (224, 248), "#101827")
+        labelled.paste(Image.fromarray(overlay))
+        ImageDraw.Draw(labelled).text(
+            (112, 236),
+            "Synthetic phantom - demo only",
+            fill="white",
+            anchor="mm",
+            font_size=13,
+        )
+        result["download"] = png(labelled)
+    return result

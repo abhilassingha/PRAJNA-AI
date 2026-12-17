@@ -91,6 +91,7 @@ def test_invalid_image(name, raw):
 @pytest.mark.parametrize("fmt", ["PNG", "JPEG"])
 def test_flat_rasters_and_quality(fmt):
     info, pixels = images.prepare("a." + fmt, fixture(fmt), images.CXR)
+    assert not info["syntheticPhantom"] and info["modality"] == images.CXR
     assert not info["eligible"] and info["warnings"]
     assert pixels.shape == (224, 224) and pixels.dtype == np.uint8
     assert read(info["preview"]).mode == "RGB"
@@ -101,6 +102,11 @@ def test_flat_rasters_and_quality(fmt):
 def test_preprocessing_original_intact():
     raw = bytes(PHANTOM)
     info, pixels = images.prepare("x.png", raw, images.CXR)
+    assert info["syntheticPhantom"] and info["modality"] == "Synthetic phantom"
+    copy = io.BytesIO()
+    Image.open(io.BytesIO(raw)).convert("RGB").save(copy, "PNG", compress_level=0)
+    renamed, _ = images.prepare("renamed.png", copy.getvalue(), images.CXR)
+    assert renamed["syntheticPhantom"]
     assert info["eligible"] and info["mean"] > 0 and info["contrast"] > 0
     assert np.array_equal(pixels, np.array(read(info["crop"])))
     assert not np.array_equal(
@@ -109,9 +115,14 @@ def test_preprocessing_original_intact():
     assert raw == (ROOT / "samples/chest-phantom.png").read_bytes()
 
 
-def test_dicom_inversion_window_metadata():
+def test_dicom_inversion_window_metadata(caplog):
     raw = dicom(
-        PhotometricInterpretation="MONOCHROME1", WindowCenter=1024, WindowWidth=2048
+        PhotometricInterpretation="MONOCHROME1",
+        WindowCenter=1024,
+        WindowWidth=2048,
+        BurnedInAnnotation="NO",
+        AccessionNumber="PRIVATE",
+        StudyDescription="PRIVATE",
     )
     info, pixels = images.prepare("demo.dcm", raw, images.CXR)
     assert info["metadata"] == {
@@ -123,6 +134,9 @@ def test_dicom_inversion_window_metadata():
     }
     assert pixels[0, 0] == 255 and pixels[-1, -1] == 0
     assert "PRIVATE" not in json.dumps(info)
+    assert "PRIVATE" not in caplog.text
+    for field in ("preview", "enhanced", "crop"):
+        assert read(info[field]).info == {}
     ct, _ = images.prepare("demo.dicom", dicom(Modality="CT"), "CT")
     assert not ct["eligible"]
 
@@ -147,10 +161,32 @@ def test_dicom_inversion_window_metadata():
         {"BitsStored": 17},
     ],
 )
-def test_dicom_rejections(fields):
+def test_dicom_rejections(fields, caplog):
     with pytest.raises(Invalid) as e:
         images.prepare("a.dcm", dicom(**fields), images.CXR)
     assert "PRIVATE" not in str(e.value)
+    assert "PRIVATE" not in caplog.text
+
+
+@pytest.mark.parametrize("flag", [" YES", ["YES", "NO"]])
+def test_ambiguous_dicom_annotation_flag(flag):
+    with pytest.raises(Invalid, match="annotation flag"):
+        images.prepare("a.dcm", dicom(BurnedInAnnotation=flag), images.CXR)
+
+
+def test_reject_oversized_malformed_and_animated_uploads():
+    with pytest.raises(Invalid, match="16 MiB"):
+        service.source(
+            None, {**prepare(), "content": "A" * (4 * ((images.LIMIT + 2) // 3) + 1)}
+        )
+    with pytest.raises(Invalid, match="Invalid image upload"):
+        service.source(None, {**prepare(), "content": "!invalid!"})
+    stream = io.BytesIO()
+    Image.new("L", (64, 64)).save(
+        stream, "PNG", save_all=True, append_images=[Image.new("L", (64, 64), 255)]
+    )
+    with pytest.raises(Invalid, match="Animated"):
+        images.prepare("animation.png", stream.getvalue(), images.CXR)
 
 
 def prepare(modality=images.CXR):
@@ -259,6 +295,10 @@ def test_image_to_knowledge_offline_and_model_eviction(tmp_path, monkeypatch):
         store, {"action": "visionRun", "key": info["key"]}, session
     )
     assert previous() is None
+    assert (
+        read(results["map"]["download"]).crop((0, 0, 224, 224)).tobytes()
+        == read(results["map"]["overlay"]).tobytes()
+    )
     assert results["model"]["sha256"] == model.SHA256
     vision = weakref.ref(model._load())
     assert session["vision_frame"]["maps"].nbytes == 18 * 7 * 7 * 4
@@ -276,6 +316,7 @@ def test_image_to_knowledge_offline_and_model_eviction(tmp_path, monkeypatch):
             session,
         )
         assert not output["message"]
+        assert output["answer"] is None
         assert 1 <= len(output["hits"]) <= 3
         hit = output["hits"][0]
         assert hit["page"] == page and hit["title"] == "Radiology teaching cards"

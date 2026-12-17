@@ -63,6 +63,7 @@ def handle(store, cmd, session):
             "key": key,
             "pixels": pixels,
             "eligible": info["eligible"],
+            "phantom": info["syntheticPhantom"],
         }
         return {**info, "key": key, "digest": hashlib.sha256(raw).hexdigest()}
     frame = session.get("vision_frame")
@@ -76,10 +77,16 @@ def handle(store, cmd, session):
             "scores": scores,
             "model": model.metadata(),
             "finding": finding,
-            "map": explain(frame["pixels"], maps[model.LABELS.index(finding)]),
+            "map": explain(
+                frame["pixels"],
+                maps[model.LABELS.index(finding)],
+                phantom=frame["phantom"],
+            ),
         }
     if action == "visionMap" and "maps" in frame and cmd.get("finding") in model.LABELS:
         return explain(
-            frame["pixels"], frame["maps"][model.LABELS.index(cmd["finding"])]
+            frame["pixels"],
+            frame["maps"][model.LABELS.index(cmd["finding"])],
+            phantom=frame["phantom"],
         )
     raise Invalid("Run analysis and select a valid finding.")

@@ -608,10 +608,13 @@ def test_vision_image_to_citations_and_exports(page):
     page.get_by_label("I have permission to use").check()
     page.get_by_text("Prepare image", exact=True).click()
     expect(page.get_by_alt_text("Original preview")).to_be_visible()
+    expect(page.locator(".v-viewer h3")).to_contain_text("Synthetic phantom")
+    expect(page.locator(".vision")).to_contain_text("no clinical meaning")
     page.get_by_text("Contrast", exact=True).click()
     expect(page.get_by_alt_text("Enhanced grayscale")).to_be_visible()
     page.get_by_text("Run chest analysis", exact=True).click()
     expect(page.locator(".v-scores button")).to_have_count(18, timeout=60000)
+    expect(page.locator(".vision")).to_contain_text("Uncalibrated research scores")
     page.locator(".v-scores button").filter(has_text="Effusion").click()
     expect(page.get_by_label("Medical question")).to_have_value("What is effusion?")
     expect(page.get_by_alt_text("Overlay", exact=True)).to_be_visible()
@@ -627,6 +630,10 @@ def test_vision_image_to_citations_and_exports(page):
     page.locator(".ask button").click()
     expect(page.locator(".evidence")).to_contain_text("PDF page 2", timeout=15000)
     expect(page.locator(".evidence")).to_contain_text("Chest radiography · Pleura")
+    expect(page.locator(".vision")).to_contain_text(
+        "cannot confirm a finding in this image"
+    )
+    expect(page.locator(".evidence")).not_to_contain_text("Answer excerpt")
     expect(page.locator(".evidence blockquote").first).to_have_text(
         "Pleural effusion is fluid in the pleural space."
     )
@@ -639,13 +646,21 @@ def test_vision_image_to_citations_and_exports(page):
     with page.expect_download() as download:
         page.get_by_text("Vision JSON", exact=True).click()
     report = json.loads(download.value.path().read_text())
+    assert report["source"]["modality"] == "Synthetic phantom"
+    assert report["source"]["syntheticPhantom"] is True
+    assert "no clinical meaning" in report["notice"]
+    assert "uncalibrated" in report["analysis"]["model"]["scores"]
+    assert "do not confirm" in report["backgroundOnly"]
+    assert report["references"]["answer"] is None
     assert report["analysis"]["selected"] == "Effusion"
     assert report["references"]["hits"][0]["page"] == 2
     assert "data:image" not in json.dumps(report)
     with page.expect_download() as overlay:
         page.get_by_text("Overlay PNG", exact=True).click()
+    assert overlay.value.suggested_filename == "synthetic-phantom-activation.png"
     with Image.open(overlay.value.path()) as im:
-        assert im.size == (224, 224)
+        assert im.size == (224, 248) and not im.info
+        assert len(im.crop((0, 224, 224, 248)).getcolors()) > 1
     page.get_by_label("Medical question").fill("What is a wrist fracture?")
     page.locator(".ask button").click()
     expect(page.locator(".evidence")).to_contain_text(
@@ -654,12 +669,13 @@ def test_vision_image_to_citations_and_exports(page):
     page.get_by_label("Delete Radiology teaching cards").click()
     page.get_by_text("Remove reference", exact=True).click()
     expect(page.get_by_text("Your library is empty")).to_be_visible()
-    page.get_by_label("Modality", exact=True).select_option("MRI")
-    expect(page.locator(".v-scores")).to_have_count(0)
-    page.get_by_label("I have permission to use").check()
-    page.get_by_text("Prepare image", exact=True).click()
-    expect(page.get_by_text("Viewer only.", exact=False)).to_be_visible()
-    expect(page.get_by_text("Run chest analysis", exact=True)).to_be_disabled()
+    for mode in ("MRI", "CT", "Ultrasound", "Histopathology"):
+        page.get_by_label("Modality", exact=True).select_option(mode)
+        expect(page.locator(".v-scores")).to_have_count(0)
+        page.get_by_label("I have permission to use").check()
+        page.get_by_text("Prepare image", exact=True).click()
+        expect(page.get_by_text("Viewer only.", exact=False)).to_be_visible()
+        expect(page.get_by_text("Run chest analysis", exact=True)).to_be_disabled()
 
 
 def test_vision_invalid_file_redacted(page):
