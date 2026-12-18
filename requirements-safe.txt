@@ -1,0 +1,7 @@
+# Minimal runtime for SAFE in the same application, without ML or imaging extras.
+streamlit==1.68.0
+pillow==13.0.0
+reportlab==5.1.3
+numpy==2.4.6
+defusedxml==0.7.1
+psutil==7.2.2

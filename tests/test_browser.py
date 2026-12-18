@@ -833,3 +833,88 @@ def test_refinery_clinical_handoff(page):
     expect(page.locator(".refinery")).to_contain_text("Reviewed Clinical mentions")
     expect(page.locator(".r-grid")).to_contain_text("cough")
     expect(page.locator(".r-grid")).not_to_contain_text("Synthetic detail")
+
+
+def test_safe_upload_review_and_exports(page):
+    import io
+    import json
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(
+            "patients.csv",
+            "Id,FIRST,GENDER,ZIP,BIRTHDATE\n"
+            + "".join(f"{i},{PRIVATE_MARKER},F,02120,1980-01-01\n" for i in range(4)),
+        )
+    page.locator(".engine").first.click()
+    page.get_by_text("PRAJÑA SAFE", exact=True).click()
+    page.get_by_label("Synthea ZIP").set_input_files(
+        {"name": "sample.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}
+    )
+    page.get_by_text("Inspect archive", exact=True).click()
+    expect(page.get_by_text("Ingestion complete")).to_be_visible()
+    steps = page.locator(".safe .steps button")
+    for i in (1, 2, 3):
+        steps.nth(i).click()
+        expect(steps.nth(i)).to_have_attribute("aria-current", "step")
+    expect(page.get_by_label("Method for patient_id")).to_have_count(0)
+    page.get_by_label("Target k", exact=True).fill("2")
+    page.get_by_text("Preview transformations").click()
+    page.get_by_text("Execute transformation").click()
+    expect(steps.nth(4)).to_have_attribute("aria-current", "step")
+    steps.nth(5).click()
+    expect(page.get_by_text("Patient CSV")).to_be_disabled()
+    page.get_by_label("I reviewed the release").check()
+    for title in ("Patient CSV", "Privacy PDF", "Metadata JSON"):
+        with page.expect_download() as result:
+            page.get_by_text(title, exact=True).click()
+        data = result.value.path().read_bytes()
+        assert PRIVATE_MARKER.encode() not in data
+        if title == "Patient CSV":
+            assert data.count(b"\n") == 5 and b"patient_id" not in data
+        elif title == "Privacy PDF":
+            assert data.startswith(b"%PDF")
+        else:
+            meta = json.loads(data)
+            assert meta["assessment"]["plan"]["k"] == 2
+            assert set(meta["outputs"]) == {"csv", "pdf"}
+    steps.first.click()
+    page.get_by_text("Clear session and select another archive").click()
+    expect(page.get_by_text("Choose Synthea archive")).to_be_visible()
+
+
+def test_safe_large_fhir_upload(page):
+    """Exercise the actual client frame limit with the largest Theme 1 ZIP."""
+    import json
+
+    from prajna.privacy.safe.service import ARCHIVES, directory
+
+    path = directory() / ARCHIVES["STU3"]
+    if not path.is_file():
+        pytest.skip("Place the supplied STU3 archive in PRAJNA_SAFE_DIR")
+    page.set_viewport_size({"width": 820, "height": 1050})
+    page.locator(".engine").first.click()
+    page.get_by_text("PRAJÑA SAFE", exact=True).click()
+    page.get_by_label("Source format").select_option("STU3")
+    page.get_by_label("Synthea ZIP").set_input_files(path)
+    page.get_by_text("Inspect archive", exact=True).click()
+    expect(page.get_by_text("Ingestion complete")).to_be_visible(timeout=90000)
+    steps = page.locator(".safe .steps button")
+    steps.nth(3).click()
+    page.get_by_label("Add stable record tokens").check()
+    page.get_by_text("Preview transformations").click()
+    page.get_by_text("Execute transformation").click()
+    steps.nth(5).click()
+    page.get_by_label("I reviewed the release").check()
+    with page.expect_download() as download:
+        page.get_by_text("FHIR JSON", exact=True).click()
+    entries = json.loads(download.value.path().read_bytes())["entry"]
+    patients = {
+        e["fullUrl"] for e in entries if e["resource"]["resourceType"] == "Patient"
+    }
+    conditions = [
+        e["resource"] for e in entries if e["resource"]["resourceType"] == "Condition"
+    ]
+    assert patients and conditions
+    assert all(c["subject"]["reference"] in patients for c in conditions)

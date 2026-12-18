@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from .clinical import knowledge, notes
+from .privacy.safe import SCHEMA as SAFE_SCHEMA
 from .validation import Invalid, decode, inspect_file, label
 
 SCHEMA = """
@@ -48,7 +49,7 @@ class Store:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.connection() as db:
-            db.executescript(SCHEMA + knowledge.SCHEMA + notes.SCHEMA)
+            db.executescript(SCHEMA + knowledge.SCHEMA + notes.SCHEMA + SAFE_SCHEMA)
 
     @contextmanager
     def connection(self):

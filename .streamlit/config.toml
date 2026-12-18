@@ -2,6 +2,8 @@
 address = "127.0.0.1"
 enableStaticServing = true
 maxMessageSize = 44
+# 24 MiB SAFE ZIPs take 33.6 MB after base64, plus the component envelope.
+maxWidgetStateSize = 35
 fileWatcherType = "none"
 
 [browser]

@@ -1,0 +1,130 @@
+.safe {
+  overflow-wrap: anywhere;
+}
+.safe-upload,
+.safe-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.safe-upload {
+  padding: 24px;
+}
+.safe-upload .drop {
+  margin: 16px 0;
+}
+.safe-upload select {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+}
+.safe-guide {
+  background: var(--raised);
+  padding: 24px;
+  border-radius: 10px;
+}
+.safe-guide h2 {
+  margin: 8px 0;
+}
+.safe .actions,
+.safe .between {
+  flex-wrap: wrap;
+}
+.safe small {
+  margin-top: 10px;
+}
+.safe details > summary {
+  cursor: pointer;
+  color: var(--gold);
+  padding: 16px 0;
+}
+.safe details.panel > summary {
+  padding: 18px;
+}
+.safe-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+.safe-bars {
+  padding: 16px 20px;
+  max-height: 440px;
+  overflow: auto;
+}
+.safe-bars > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(68px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.safe-bars strong {
+  text-align: right;
+}
+.safe-bars progress {
+  accent-color: var(--gold);
+  height: 9px;
+}
+.safe .steps button[aria-current] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.safe .steps button[aria-current] b {
+  background: var(--raised);
+  color: var(--gold);
+}
+.safe .steps button {
+  flex-wrap: wrap;
+}
+.safe-error {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--raised);
+  border-radius: 10px;
+  padding: 14px;
+}
+@media (max-width: 1100px) {
+  .safe .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .safe .steps button {
+    min-width: 0;
+  }
+  .safe-upload,
+  .safe-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .safe .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .safe .steps button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .safe .steps b {
+    display: none;
+  }
+  .safe-upload {
+    padding: 15px;
+  }
+  .safe .pstats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .safe .pstats > div {
+    padding: 0 12px;
+  }
+}

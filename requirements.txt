@@ -12,3 +12,7 @@ pydicom==3.0.1
 torchvision==0.23.0
 safetensors==0.8.0
 numpy==2.4.6
+
+# Offline C-CDA ingestion with DTD and entity protection
+defusedxml==0.7.1
+psutil==7.2.2

@@ -160,7 +160,7 @@ def pdf(profile, result, size):
                     [
                         stage.title(),
                         a["name"],
-                        a["l"],
+                        a["l"] if a["l"] is not None else "N/A",
                         tv_label(a["t"]),
                     ]
                 )

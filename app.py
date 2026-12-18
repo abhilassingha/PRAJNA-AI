@@ -8,6 +8,7 @@ from pathlib import Path
 import streamlit as st
 
 from prajna.clinical import documents, model, notes, service
+from prajna.privacy.safe import service as safe
 from prajna.privacy.service import privacy_request
 from prajna.refinery import service as refinery
 from prajna.refinery.harmonise import UNITS
@@ -41,6 +42,15 @@ def handle_command():
         # below the Streamlit message limit even for wide JSON exports.
         remainder = st.session_state.pop("download", None)
         if action in (
+            "safeStart",
+            "safeNext",
+            "safeCancel",
+            "safeAssess",
+            "safePreview",
+            "safeCommit",
+        ):
+            reply["safe"] = safe.handle(Store(DB), command, st.session_state)
+        elif action in (
             "refOpen",
             "refApply",
             "refPreview",
@@ -63,8 +73,11 @@ def handle_command():
             reply["clinical"] = service.handle(Store(DB), command, st.session_state)
         elif action in ("profile", "protect"):
             reply["privacy"] = privacy_request(Store(DB), command)
-        elif action in ("exportPrivacy", "morePrivacy", "refExport"):
-            if action == "refExport":
+        elif action in ("exportPrivacy", "morePrivacy", "refExport", "safeExport"):
+            if action == "safeExport":
+                payload = safe.handle(Store(DB), command, st.session_state)
+                offset = 0
+            elif action == "refExport":
                 payload = refinery.handle(Store(DB), command, st.session_state)
                 offset = 0
             elif action == "exportPrivacy":
@@ -103,6 +116,7 @@ workspace = st.components.v2.component(
     js=(ROOT / "ui/workspace.js").read_text(),
     css=(ROOT / "ui/style.css").read_text()
     + (ROOT / "ui/privacy.css").read_text()
+    + (ROOT / "ui/safe.css").read_text()
     + (ROOT / "ui/clinical.css").read_text()
     + (ROOT / "ui/vision.css").read_text()
     + (ROOT / "ui/refinery.css").read_text(),
@@ -112,6 +126,7 @@ workspace(
     on_command_change=handle_command,
     data={
         **data,
+        "safeLocal": safe.available(),
         "units": list(UNITS),
         "vision": {
             **vision_model.metadata(),

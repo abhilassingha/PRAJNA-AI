@@ -1,3 +1,4 @@
+import Safe from "./safe";
 import Refinery, { ResearchReports } from "./refinery";
 import Vision from "./vision";
 import Clinical from "./clinical";
@@ -173,6 +174,7 @@ function App({ data, trigger }) {
       action: command.action,
       complete,
       format: command.format,
+      safe: command.action === "safeExport",
       refinery: command.action === "refExport",
       chunks: [],
     });
@@ -223,12 +225,29 @@ function App({ data, trigger }) {
         const token = Date.now() + "-" + Math.random();
         pending({ ...busy, chunks, token });
         trigger("command", { action: "morePrivacy", token });
+      } else if (busy.safe) {
+        finishDownload(
+          chunks,
+          ["csv", "pdf"].includes(busy.format) ? busy.format : "json",
+          "prajna-safe-" + busy.format,
+        );
       } else if (busy.refinery) {
         const ext = ["clean-csv", "train", "test"].includes(busy.format)
           ? "csv"
           : "json";
         finishDownload(chunks, ext, "prajna-refinery-" + busy.format);
       } else finishDownload(chunks, busy.format);
+      return;
+    }
+    if (r.safe) {
+      if (r.safe.progress) {
+        const token = Date.now() + "-" + Math.random();
+        pending({ ...busy, token, reading: r.safe.progress });
+        trigger("command", {
+          action: cancelIndex.current ? "safeCancel" : "safeNext",
+          token,
+        });
+      } else busy.complete?.(r.safe);
       return;
     }
     if (r.refinery) {
@@ -429,7 +448,11 @@ function App({ data, trigger }) {
                 </section>
               </>
             ) : page === "Privacy Engine" ? (
-              <Privacy {...actions} key={selected || "privacy"} />
+              selected === "safe" ? (
+                <Safe {...actions} />
+              ) : (
+                <Privacy {...actions} key={selected || "privacy"} />
+              )
             ) : page === "Reports" ? (
               <>
                 <Reports {...actions} />
@@ -558,6 +581,8 @@ function App({ data, trigger }) {
           <LoaderCircle class="spin" />
           {busy.cancelling ? (
             "Cancelling after this step…"
+          ) : busy.reading ? (
+            busy.reading
           ) : busy.progress && busy.progress.indexed === busy.progress.total ? (
             "Saving index…"
           ) : busy.progress ? (
@@ -571,6 +596,10 @@ function App({ data, trigger }) {
             </div>
           ) : (
             {
+              safeStart: "Inspecting archive…",
+              safeAssess: "Calculating disclosure risk…",
+              safePreview: "Validating transformations…",
+              safeExport: "Building release…",
               refOpen: "Profiling research table…",
               refPreview: "Computing preview…",
               refExport: "Preparing research download…",
@@ -586,6 +615,17 @@ function App({ data, trigger }) {
               protect: "Assessing privacy…",
               exportPrivacy: "Preparing download…",
             }[busy.action] || "Saving…"
+          )}
+          {busy.action === "safeStart" && !busy.cancelling && (
+            <button
+              class="secondary"
+              onClick={() => {
+                cancelIndex.current = true;
+                pending({ ...busy, cancelling: true });
+              }}
+            >
+              Cancel ingestion
+            </button>
           )}
           {busy.action === "indexReference" &&
             !busy.cancelling &&

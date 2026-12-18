@@ -19,16 +19,16 @@ import {
 } from "lucide-preact";
 import { Empty, bytes, date } from "./dashboard";
 
-const num = (n) =>
+export const num = (n) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 3 });
 // Avoid rounding a small shortfall to perfect coverage or a nonzero distance to zero.
-function pct(n) {
+export function pct(n) {
   if (n == null) return "—";
   if (n > 0 && n < 0.001) return "<0.1%";
   if (n > 0.999 && n < 1) return ">99.9%";
   return (100 * n).toFixed(1) + "%";
 }
-function tv(n) {
+export function tv(n) {
   if (n > 0 && n < 0.001) return "<0.001";
   if (n > 0.999 && n < 1) return ">0.999";
   return num(n);
@@ -104,7 +104,7 @@ export function Reports({ data, go }) {
   );
 }
 
-function Grid({ head, rows }) {
+export function Grid({ head, rows }) {
   return (
     <div class="scrolltable">
       <table>
@@ -129,7 +129,7 @@ function Grid({ head, rows }) {
   );
 }
 
-function Strip({ items }) {
+export function Strip({ items }) {
   return (
     <div class="panel pstats">
       {items.map(([name, value]) => (
@@ -141,7 +141,7 @@ function Strip({ items }) {
     </div>
   );
 }
-function Notice({ children }) {
+export function Notice({ children }) {
   return (
     <div class="notice">
       <CircleAlert size={17} />
@@ -249,7 +249,14 @@ function NumberInput({ label, value, max = 50000, min = 0, change }) {
     />
   );
 }
-function Configure({ profile, plan, update, submit, busy }) {
+export function Configure({
+  profile,
+  plan,
+  update,
+  submit,
+  busy,
+  safe = false,
+}) {
   const { rules } = plan;
   function patch(i, fields) {
     update({
@@ -306,46 +313,74 @@ function Configure({ profile, plan, update, submit, busy }) {
                   </label>
                 )}
               </div>,
-              <Select
-                label={"Classification for " + col.name}
-                value={r.role}
-                options={Object.keys(methods)}
-                change={(role) =>
-                  patch(i, {
-                    role,
-                    falsePositive: false,
-                    method:
-                      col.role === "Direct" || r.role === "Direct"
-                        ? "Remove"
-                        : role === col.role
-                          ? col.method
-                          : ["Direct", "Review"].includes(role)
-                            ? "Remove"
-                            : "Keep",
-                    width: col.method === "Prefix" ? 3 : 10,
-                    rare: 0,
-                  })
-                }
-              />,
-              <Select
-                label={"Method for " + col.name}
-                value={r.method}
-                options={methods[r.role]}
-                change={(method) =>
-                  patch(i, {
-                    method,
-                    falsePositive: false,
-                    width: method === "Prefix" ? 3 : 10,
-                    rare: method === "Remove" ? 0 : r.rare,
-                  })
-                }
-              />,
+              col.locked ? (
+                "Direct · locked"
+              ) : (
+                <Select
+                  label={"Classification for " + col.name}
+                  value={r.role}
+                  options={Object.keys(methods)}
+                  change={(role) =>
+                    patch(i, {
+                      role,
+                      falsePositive: false,
+                      method:
+                        col.role === "Direct" || r.role === "Direct"
+                          ? "Remove"
+                          : role === col.role
+                            ? col.method
+                            : ["Direct", "Review"].includes(role)
+                              ? "Remove"
+                              : "Keep",
+                      width: col.method === "Prefix" ? 3 : 10,
+                      rare: 0,
+                    })
+                  }
+                />
+              ),
+              col.locked ? (
+                "Remove"
+              ) : (
+                <Select
+                  label={"Method for " + col.name}
+                  value={r.method}
+                  options={
+                    safe
+                      ? methods[r.role].filter((m) =>
+                          m === "Interval"
+                            ? [
+                                "conditions",
+                                "observations",
+                                "medications",
+                                "procedures",
+                                "encounters",
+                              ].includes(col.name)
+                            : m === "Year"
+                              ? col.type === "Date"
+                              : m === "Age band"
+                                ? col.name === "birth_date"
+                                : m === "Prefix"
+                                  ? col.name === "postal_code"
+                                  : true,
+                        )
+                      : methods[r.role]
+                  }
+                  change={(method) =>
+                    patch(i, {
+                      method,
+                      falsePositive: false,
+                      width: method === "Prefix" ? 3 : 10,
+                      rare: method === "Remove" ? 0 : r.rare,
+                    })
+                  }
+                />
+              ),
               param ? (
                 <NumberInput
                   label={"Width for " + col.name}
                   value={r.width}
                   min={1}
-                  max={r.method === "Prefix" ? 20 : 1000000}
+                  max={r.method === "Prefix" ? (safe ? 3 : 20) : 1000000}
                   change={(width) => patch(i, { width })}
                 />
               ) : null,
@@ -425,11 +460,13 @@ function Configure({ profile, plan, update, submit, busy }) {
                 : unknown
                   ? unknown +
                     " unclassified. Choose a classification for each field."
-                  : "Running saves the latest assessment and preserves the source."}
+                  : safe
+                    ? "Preview the patient-level projection before saving."
+                    : "Running saves the latest assessment and preserves the source."}
             </small>
           </div>
           <Next disabled={busy || unknown > 0 || pendingReview} click={submit}>
-            Run assessment
+            {safe ? "Preview transformations" : "Run assessment"}
           </Next>
         </div>
       </section>
@@ -454,7 +491,7 @@ function Bars({ title, a, b }) {
   );
 }
 
-function RiskRows({ metrics, stage }) {
+export function RiskRows({ metrics, stage }) {
   const [offset, setOffset] = useState(0);
   if (!metrics?.below) return null;
   return (
@@ -489,7 +526,7 @@ function RiskRows({ metrics, stage }) {
     </details>
   );
 }
-function Assessment({ r, p }) {
+export function Assessment({ r, p }) {
   const { before: a, after: b, utility: u, plan } = r;
   const stages = [a, b];
   const attrs = Array.from(
@@ -748,6 +785,16 @@ export function Privacy({ data, selected, go, send, busy, error, resetError }) {
           Import data
         </button>
       </div>
+      <section class="panel">
+        <button class="row" onClick={() => go("Privacy Engine", "safe")}>
+          <ShieldCheck class="gold" />
+          <div>
+            <strong>PRAJÑA SAFE</strong>
+            <small>Synthea archives · CSV, FHIR STU3, DSTU2 and C-CDA</small>
+          </div>
+          Open SAFE <ArrowRight />
+        </button>
+      </section>
       {!files.length ? (
         <section class="panel">
           <Empty icon={Database} title="No tabular datasets yet">

@@ -2,6 +2,8 @@
 
 Milestone 5 adds no external package, network service or model. Refinery uses Python 3.11 standard modules including SQLite, existing NumPy, the existing Streamlit component and Preact bundle. The project pins direct Python requirements in [requirements.txt](../requirements.txt) and [requirements-dev.txt](../requirements-dev.txt). [The UI lockfile](../ui/package-lock.json) records frontend package versions. Check the actual wheels, native libraries, model cards and notices for your deployment. This inventory is not legal advice or a redistribution clearance.
 
+SAFE adds hardened XML parsing and reports local memory at launch. The [SAFE-only dependency list](../requirements-safe.txt) is a subset for the same app without the optional ML and imaging dependencies.
+
 ## Direct runtime, tooling and assets
 
 | Component | Use and terms |
@@ -10,6 +12,8 @@ Milestone 5 adds no external package, network service or model. Refinery uses Py
 | Streamlit 1.68.0 | Web app and component host, Apache-2.0 |
 | NumPy 2.4.6 | Numeric summaries, correlation, quartiles, histograms and array handling. BSD-3-Clause plus bundled notices including 0BSD, MIT, Zlib and CC0 |
 | Pillow 13.0.0 | Image operations, MIT-CMU |
+| defusedxml 0.7.1 | C-CDA parsing with DTDs, entities and external resources forbidden. PSF-2.0 |
+| psutil 7.2.2 | Local memory check in the launcher, BSD-3-Clause |
 | ReportLab 5.1.3 | Privacy PDF generation, BSD-style |
 | PyMuPDF 2.2 | PDF ingestion, dual AGPL-3.0 or Artifex commercial terms. Evaluate network-use and corresponding-source obligations before hosting or distribution. Obtain suitable commercial terms if applicable. |
 | faiss-cpu 1.16.1 | Local vector search, MIT |
@@ -31,7 +35,7 @@ The following inventory is based on installed Linux CPU environment metadata. Re
 | Terms or review item | Packages |
 | --- | --- |
 | MIT or MIT-style | PyYAML, anyio, attrs, charset-normalizer, filelock, h11, iniconfig, jsonschema, jsonschema-specifications, narwhals, onnxruntime, pluggy, referencing, rpds-py, tabulate, urllib3 |
-| BSD variants | Jinja2, MarkupSafe, Pygments, altair, click, cloudpickle, fsspec, idna, itsdangerous, joblib, mpmath, networkx, pandas, protobuf, psutil, python-dateutil, scikit-learn, scipy, starlette, sympy, threadpoolctl, uvicorn, websockets |
+| BSD variants | Jinja2, MarkupSafe, Pygments, altair, click, cloudpickle, fsspec, idna, itsdangerous, joblib, mpmath, networkx, pandas, protobuf, python-dateutil, scikit-learn, scipy, starlette, sympy, threadpoolctl, uvicorn, websockets |
 | Apache-2.0 | flatbuffers, hf-xet, huggingface_hub, pyarrow, pydeck, python-multipart, requests, tokenizers, tzdata, watchdog |
 | MPL-2.0 | certifi. Check file-level copyleft for redistributed changes. |
 | Other or combined | greenlet (MIT and PSF), packaging (Apache or BSD), regex (Apache and CNRI-Python), tqdm (MPL and MIT), typing_extensions (PSF) |

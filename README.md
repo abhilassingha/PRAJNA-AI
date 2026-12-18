@@ -8,6 +8,19 @@ A local medical data research workspace. Milestone 5 adds PRAJÑA Refinery for p
 
 [View the Milestone 1 light theme at tablet width](docs/tablet.png)
 
+## Theme 1 · PRAJÑA SAFE
+
+Follow the [Mac setup guide](MAC_SETUP_GUIDE.md) for Python 3.11, the local launcher and dataset placement. After setup, run `./start.command` and open **Privacy Engine → PRAJÑA SAFE**. Upload one original Synthea ZIP or open it from `.data/synthea` or `PRAJNA_SAFE_DIR`. The existing project import workflow remains available separately.
+
+1. Select CSV, FHIR STU3, FHIR DSTU2 or C-CDA. Inspect the archive inventory and any exclusions.
+2. Review the patient projection under Profiling. Check the source groups under Privacy risk.
+3. Choose roles and transformations under Anonymisation. Direct identity fields are locked for removal. For FHIR collection export enable stable tokens.
+4. Preview and execute, then compare the class sizes, sensitive attributes, suppression and information loss. Review residual risk and export the patient CSV, optional linked FHIR subset, PDF and metadata. Download metadata last for generated file hashes.
+
+Use synthetic inputs only. Metrics describe a patient-level table. SAFE does not sanitise a full longitudinal record. Tokenised exports are pseudonymised and remain linkable.
+
+[Ingestion and reproducibility](docs/safe.md) · [Privacy limitations](PRIVACY_LIMITATIONS.md) · [Validation and remaining issues](HACKATHON_VALIDATION_REPORT.md)
+
 ## Start the app
 
 From the repository root, with Python 3.11 installed, run the following once. Prepare the environment while online. The requirements include the MiniLM embedding weights. The final setup command installs the separate chest X-ray model. On Linux x86-64 install the CPU builds of PyTorch and Torchvision first to avoid CUDA downloads. On Apple Silicon use a native arm64 Python and skip the Linux-only line.
@@ -81,6 +94,8 @@ See the [Refinery guide and architecture](docs/refinery.md), [workspace screensh
 
 ## Supported inputs
 
+SAFE accepts one supported Synthea ZIP up to 24 MiB in its own workspace. The [archive guide](docs/safe.md) lists the expansion, schema and patient limits.
+
 Refinery uses validated project CSV and flat JSON files, up to 1.5 million working cells. Optional explicit snapshots can bring in the current Privacy export, saved project Clinical mentions or a single Vision score row. Knowledge references can be attached to reviewed mappings. Snapshots are separate project files and survive deletion of the original source. Never assume that transformed data are anonymous.
 
 Vision accepts temporary PNG, JPEG or selected single-frame DICOM files up to 16 MiB and 16 megapixels. It can also open existing project images. Only frontal chest radiographs have model scoring. CT, MRI, ultrasound and histopathology have image viewing and preprocessing only. Use no identifiable images. In a hosted session, use synthetic inputs only.
@@ -103,6 +118,7 @@ Tables support 1–50,000 records and up to 256 fields. These checks do not esta
 - `app.py` mounts a Streamlit v2 component and handles its commands. The browser receives project and file metadata, the selected table's profile and preview, assessment results and requested downloads. File contents are sent to the Streamlit host during upload.
 - `prajna/validation.py` checks filenames, limits and file structure. `prajna/store.py` manages SQLite transactions, SHA-256 duplicate checks within each project and cascading deletion.
 - `prajna/privacy/` separates profiling, transformation, metrics, reporting and orchestration. The app adds a `privacy_runs` table to existing databases at startup. The latest plan per file replaces the previous assessment. The source stays unchanged.
+- `prajna/privacy/safe/` adds bounded archive adapters and a patient-level release policy. SQLite stores completed aggregate receipts in `safe_runs`. The archive and patient rows stay out of this table. Protect the local key file and database.
 - `prajna/clinical/` handles source spans, reviewed annotations, PDF extraction, optional OCR and local semantic search. SQLite stores reviews, reference metadata, extracted passages and embeddings. FAISS searches the saved vectors on CPU. Knowledge returns source excerpts with physical PDF page numbers. No generative model is required.
 - `prajna/vision/` handles temporary image decoding, preprocessing, DenseNet-121 inference and class activation maps. It uses the existing Knowledge pipeline for reference retrieval. `prajna/local_models.py` serialises inference and releases the previous network before loading another.
 - `prajna/refinery/` separates profiling, cleaning, harmonisation, features, statistics, ML preparation, exports, transfers and command handling. The additive SQLite migration creates `refinery_steps` for confirmed operations and `refinery_sources` for snapshot provenance. Current results are rebuilt from immutable imports. Back up the database before migrating.
@@ -127,6 +143,8 @@ Install the Vision weights as above before the full test run. Run the tests from
 .venv/bin/python -m playwright install chromium
 .venv/bin/python -m pytest -q
 ```
+
+Place the four original Theme 1 archives in `.data/synthea` or configure `PRAJNA_SAFE_DIR` before testing. Four acceptance cases and a large STU3 upload test depend on these files and skip when unavailable. See [SAFE verification](HACKATHON_VALIDATION_REPORT.md).
 
 The tests use temporary databases. The browser suite starts its own server on a free loopback port and checks navigation, search, appearance, file selection, drag and drop, failed imports, persistence and deletion. It also checks CSV and JSON privacy workflows, all three download formats, page errors, synthetic marker leakage in default logs and off-host HTTP requests during the tested flows.
 

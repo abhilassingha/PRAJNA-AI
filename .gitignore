@@ -6,3 +6,9 @@ __pycache__/
 .data/
 .env
 .DS_Store
+
+# Local SAFE archives, split uploads and generated release files
+*.zip
+synthea_sample_data_*
+prajna-safe-*
+safe-token.key
