@@ -256,6 +256,10 @@ function App({ data, trigger }) {
       if (action === "refTransfer") notify("Research snapshot created");
       return;
     }
+    if (r.understand) {
+      busy.complete?.(r.understand);
+      return;
+    }
     if (r.vision) {
       busy.complete?.(r.vision);
       return;
@@ -604,6 +608,7 @@ function App({ data, trigger }) {
               refPreview: "Computing preview…",
               refExport: "Preparing research download…",
               refOutliers: "Checking distribution…",
+              understand: "Processing local cases and figures…",
               visionPrepare: "Validating image and preparing previews…",
               visionRun: "Running local DenseNet-121…",
               visionMap: "Preparing activation map…",

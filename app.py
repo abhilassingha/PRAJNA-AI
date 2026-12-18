@@ -13,6 +13,7 @@ from prajna.privacy.service import privacy_request
 from prajna.refinery import service as refinery
 from prajna.refinery.harmonise import UNITS
 from prajna.store import Store
+from prajna.understand import service as understand
 from prajna.validation import Invalid
 from prajna.vision import model as vision_model
 from prajna.vision import service as vision
@@ -41,7 +42,9 @@ def handle_command():
         # Only keep unfinished downloads in this browser session. Each frame stays
         # below the Streamlit message limit even for wide JSON exports.
         remainder = st.session_state.pop("download", None)
-        if action in (
+        if action == "understand":
+            reply["understand"] = understand.handle(command)
+        elif action in (
             "safeStart",
             "safeNext",
             "safeCancel",
@@ -118,6 +121,7 @@ workspace = st.components.v2.component(
     + (ROOT / "ui/privacy.css").read_text()
     + (ROOT / "ui/safe.css").read_text()
     + (ROOT / "ui/clinical.css").read_text()
+    + (ROOT / "ui/understand.css").read_text()
     + (ROOT / "ui/vision.css").read_text()
     + (ROOT / "ui/refinery.css").read_text(),
 )

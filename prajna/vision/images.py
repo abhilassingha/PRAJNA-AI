@@ -290,3 +290,48 @@ def explain(pixels, activation, *, phantom=False):
         )
         result["download"] = png(labelled)
     return result
+
+
+def webp(raw, *, preview=True):
+    """View-only figure decoding. No modality assumption or scoring tensor."""
+    if (
+        not 20 <= len(raw) <= LIMIT
+        or raw[:4] != b"RIFF"
+        or raw[8:12] != b"WEBP"
+        or int.from_bytes(raw[4:8], "little") + 8 != len(raw)
+    ):
+        raise Invalid("Choose a complete WebP still up to 16 MiB.")
+    # Pillow creates a libwebp canvas on open. Bound its dimensions first.
+    kind = raw[12:16]
+    if len(raw) < 30:
+        raise Invalid("Truncated WebP header.")
+    if kind == b"VP8X":
+        if raw[20] & 2:
+            raise Invalid("Animated images are unsupported.")
+        dimensions(
+            1 + int.from_bytes(raw[24:27], "little"),
+            1 + int.from_bytes(raw[27:30], "little"),
+        )
+    elif kind == b"VP8L":
+        bits = int.from_bytes(raw[21:25], "little")
+        dimensions(1 + (bits & 16383), 1 + ((bits >> 14) & 16383))
+    elif kind == b"VP8 ":
+        dimensions(
+            int.from_bytes(raw[26:28], "little") & 16383,
+            int.from_bytes(raw[28:30], "little") & 16383,
+        )
+    else:
+        raise Invalid("Unsupported WebP header.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            im = _raster(raw, "WEBP")
+            result = {"width": im.width, "height": im.height, "format": "WebP"}
+            if preview:
+                im.thumbnail((1024, 1024))
+                result["preview"] = png(im)
+            return result
+    except Invalid:
+        raise
+    except Exception:  # noqa: BLE001 - redact decoder exceptions
+        raise Invalid("Unreadable or unsupported WebP image.") from None

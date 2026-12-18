@@ -1,0 +1,81 @@
+{
+  "status": "User-supplied local inventory reconciled. ZIP bytes unavailable for independent checks.",
+  "reported_audit_time_without_timezone": "2026-12-18T12:12:33.378583",
+  "input_json_sha256": "338df140b9e1158a7553a309ef378e59b45ac01cea063c1129f6e576cfcc4784",
+  "archives": {
+    "PMC3.zip": {
+      "exists": true,
+      "size_bytes": 306922718,
+      "sha256": "9eef5ce003b7f695ede9969171ce8a7349005a96ddef43bdc54c304e170aac63",
+      "zip_integrity": "PASS",
+      "entry_count": 13187,
+      "file_types": {
+        ".webp": 13176
+      },
+      "total_uncompressed_bytes": 304494118,
+      "directory_entries_reconciled": 11,
+      "sample_subfolder": "PMC37",
+      "sample_files": 19,
+      "sample_unique_names": 19,
+      "sample_distinct_pmc_prefixes": 17,
+      "sample_distinct_pmc_stem_pairs": 18,
+      "sample_undivided": 6,
+      "sample_single_letter": 13,
+      "sample_stems_containing_underscores": 3,
+      "sample_prefixes_with_multiple_files": 2,
+      "sample_letter_with_suffix_1_1": 2
+    },
+    "PMC4.zip": {
+      "exists": true,
+      "size_bytes": 323335697,
+      "sha256": "52183f2de7050651d97e7a282441e638c004b5a1cbcd91c78a48c61dc130c7f2",
+      "zip_integrity": "PASS",
+      "entry_count": 16203,
+      "file_types": {
+        ".webp": 16192
+      },
+      "total_uncompressed_bytes": 320253784,
+      "directory_entries_reconciled": 11,
+      "sample_subfolder": "PMC48",
+      "sample_files": 19,
+      "sample_unique_names": 19,
+      "sample_distinct_pmc_prefixes": 19,
+      "sample_distinct_pmc_stem_pairs": 19,
+      "sample_undivided": 12,
+      "sample_single_letter": 7,
+      "sample_stems_containing_underscores": 0,
+      "sample_prefixes_with_multiple_files": 0,
+      "sample_letter_with_suffix_1_1": 0
+    }
+  },
+  "sample_method": "Only disclosed filenames. Split once at the first underscore and from the right at the last three underscores before the .webp suffix. No source paths retained.",
+  "scope": "Archive sizes, hashes, file types, integrity and entry counts are reported values. Folder reconciliation and filename statistics were calculated on the supplied JSON. No raw ZIPs, pixels or case records inspected.",
+  "combined": {
+    "size_bytes": 630258415,
+    "entry_count": 29390,
+    "total_uncompressed_bytes": 624747902,
+    "directory_entries_reconciled": 22,
+    "webp_file_entries": 29368,
+    "other_file_entries_reported": 0,
+    "sample_files": 38,
+    "sample_distinct_pmc_prefixes": 36,
+    "sample_distinct_pmc_stem_pairs": 37,
+    "sample_distinct_names": 38,
+    "verified_articles": null,
+    "verified_cases": null,
+    "verified_clinical_images": null,
+    "unique_image_content": null,
+    "full_corpus_distinct_pmc_prefixes": null,
+    "captions": null,
+    "orphan_images": null,
+    "orphan_captions": null,
+    "duplicate_files": null,
+    "embedded_metadata": null,
+    "full_filename_match_rate": null
+  },
+  "limitations": [
+    "The sample covers two of twenty listed subfolders. No frequency extrapolation is justified.",
+    "No structured case, caption or metadata files appear in the file-type inventory. Embedded metadata and separate companion data were not assessed.",
+    "PMC prefixes, figure stems and suffixes are candidate groupings. Null means not measured."
+  ]
+}

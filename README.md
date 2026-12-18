@@ -21,6 +21,14 @@ Use synthetic inputs only. Metrics describe a patient-level table. SAFE does not
 
 [Ingestion and reproducibility](docs/safe.md) · [Privacy limitations](PRIVACY_LIMITATIONS.md) · [Validation and remaining issues](HACKATHON_VALIDATION_REPORT.md)
 
+## Theme 2 · PRAJÑA UNDERSTAND
+
+Use the full Python 3.11 environment below. In **Clinical Intelligence → PRAJÑA Understand**, choose **Open synthetic demo** for four fictional cases and geometric illustrations. Browse READ, SEARCH, FORM, DESCRIBE and LINK. DESCRIBE also opens individual still WebPs without scoring them.
+
+For the audited archives, run `python -m prajna.understand "/path/to/folder"` from the project root, then **Open local index**. This reads a sample and writes a private local manifest. Add the optional `--cases` companion for text and case links. The supplied inventory lists WebP entries only. Clinical retrieval and figure relationships remain unverified on the original collection.
+
+[Setup and mapping format](docs/understand.md) · [Ingestion status](THEME2_INGESTION_REPORT.md) · [Evaluation](THEME2_EVALUATION.md) · [Regression evidence](THEME2_TEST_REPORT.md)
+
 ## Start the app
 
 From the repository root, with Python 3.11 installed, run the following once. Prepare the environment while online. The requirements include the MiniLM embedding weights. The final setup command installs the separate chest X-ray model. On Linux x86-64 install the CPU builds of PyTorch and Torchvision first to avoid CUDA downloads. On Apple Silicon use a native arm64 Python and skip the Linux-only line.

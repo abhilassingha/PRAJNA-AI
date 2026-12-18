@@ -14,6 +14,8 @@ import {
 } from "lucide-preact";
 import { Empty } from "./dashboard";
 import Knowledge from "./knowledge";
+import Understand from "./understand";
+import { Layers } from "lucide-preact";
 
 function download(result) {
   const a = document.createElement("a");
@@ -404,7 +406,8 @@ function Notes({ data, selected, send, resetError, go }) {
 }
 export default function Clinical(props) {
   const { data, resetError, error, selected } = props;
-  const [library, tab] = useState(selected === "library");
+  const [active, tab] = useState(selected === "library" ? 1 : 0);
+  const library = active === 1;
   return (
     <div class="clinical">
       <div class="between">
@@ -414,7 +417,7 @@ export default function Clinical(props) {
         </div>
         <span class="clinical-state">
           <i />
-          {library
+          {active
             ? data.clinical.model
               ? "Local MiniLM · CPU"
               : "Model missing"
@@ -422,34 +425,41 @@ export default function Clinical(props) {
         </span>
       </div>
       <div class="clinical-tabs">
-        {["Clinical notes", "PRAJÑA Knowledge"].map((name, i) => (
-          <button
-            aria-current={library === !!i ? "page" : undefined}
-            onClick={() => {
-              resetError();
-              tab(!!i);
-            }}
-          >
-            {i ? <BookOpen /> : <Activity />}
-            {name}
-          </button>
-        ))}
+        {["Clinical notes", "PRAJÑA Knowledge", "PRAJÑA Understand"].map(
+          (name, i) => (
+            <button
+              aria-current={active === i ? "page" : undefined}
+              onClick={() => {
+                resetError();
+                tab(i);
+              }}
+            >
+              {i === 2 ? <Layers /> : i ? <BookOpen /> : <Activity />}
+              {name}
+            </button>
+          ),
+        )}
       </div>
       <div class="clinical-info">
-        {library
-          ? "Find cited passages in authorised textbooks, guidelines and research papers."
-          : "Extract and review documented mentions. No generated interpretations, diagnoses or treatment advice."}
+        {active === 2
+          ? "Review source cases, search by phenotype and follow confirmed links to figures. Research use only."
+          : library
+            ? "Find cited passages in authorised textbooks, guidelines and research papers."
+            : "Extract and review documented mentions. No generated interpretations, diagnoses or treatment advice."}
       </div>
       {error && (
         <div role="alert" class="caution">
           {error}
         </div>
       )}
-      <div hidden={library} class="clinical-stack">
+      <div hidden={active !== 0} class="clinical-stack">
         <Notes {...props} />
       </div>
       <div hidden={!library}>
         <Knowledge {...props} />
+      </div>
+      <div hidden={active !== 2}>
+        <Understand {...props} Review={Review} />
       </div>
     </div>
   );

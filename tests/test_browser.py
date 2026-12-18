@@ -918,3 +918,58 @@ def test_safe_large_fhir_upload(page):
     ]
     assert patients and conditions
     assert all(c["subject"]["reference"] in patients for c in conditions)
+
+
+def test_understand_case_to_figure(page):
+    import json
+
+    page.locator(".engine").nth(1).click()
+    page.get_by_text("PRAJÑA Understand", exact=True).click()
+    tab = page.locator(".understand")
+
+    def click(name):
+        tab.get_by_text(name, exact=True).click()
+
+    click("Open synthetic demo")
+    expect(tab.get_by_label("Indexed case")).to_be_visible(timeout=60000)
+    tab.get_by_label("Indexed case").select_option("airway")
+    expect(tab.get_by_label("Assertion 3", exact=True)).to_have_value("Negative")
+    expect(tab.get_by_label("Assertion 6", exact=True)).to_have_value("Hypothetical")
+    tab.get_by_label("Assertion 1", exact=True).select_option("Uncertain")
+    expect(tab.get_by_text("FORM", exact=True)).to_be_disabled()
+    click("Save review")
+    expect(tab).to_contain_text("Review saved")
+    click("FORM")
+    with page.expect_download() as event:
+        click("FHIR-shaped JSON")
+    obj = json.loads(event.value.path().read_bytes())
+    assert obj["item"][2]["answer"][0]["evidence"] == "Diagnosis: asthma."
+    assert obj["collection"] == "demo"
+    click("SEARCH")
+    tab.get_by_label("Phenotype query").fill("wheezing and difficulty breathing")
+    click("Find passages")
+    expect(tab.locator("article").first).to_contain_text("airway")
+    tab.get_by_text("Read case", exact=True).first.click()
+    expect(tab.get_by_label("Assertion 1", exact=True)).to_have_value("Uncertain")
+    click("LINK")
+    click("View figure #1")
+    expect(tab.locator("img")).to_be_visible()
+    expect(tab).to_contain_text("Geometric marker")
+    for width in (1366, 820, 390):
+        page.set_viewport_size({"width": width, "height": 850})
+        for selector in (".shell main", ".clinical", ".understand"):
+            assert page.locator(selector).evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    click("Read linked case · airway")
+    expect(tab.get_by_label("Case narrative")).to_have_value(
+        obj["item"][0]["answer"][0]["evidence"]
+        + " No fever. Diagnosis: asthma. She was treated with salbutamol. She improved. If cough develops, reassess. Figure 1 shows the example marker."
+    )
+    click("DESCRIBE")
+    tab.locator('input[accept=".webp"]').set_input_files(
+        {
+            "name": "bad.webp",
+            "mimeType": "image/webp",
+            "buffer": PRIVATE_MARKER.encode(),
+        }
+    )
+    expect(page.locator(".clinical [role=alert]")).to_contain_text("WebP")

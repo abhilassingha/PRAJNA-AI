@@ -1,0 +1,130 @@
+{
+  "scope": "Inventory only for source archives. Separate synthetic demo below.",
+  "original_archives": {
+    "PMC3.zip": {
+      "sha256_reported": "9eef5ce003b7f695ede9969171ce8a7349005a96ddef43bdc54c304e170aac63",
+      "webp_entries_reported": 13176,
+      "zip_integrity_reported": "PASS",
+      "independently_ingested": false,
+      "image_rows": null
+    },
+    "PMC4.zip": {
+      "sha256_reported": "52183f2de7050651d97e7a282441e638c004b5a1cbcd91c78a48c61dc130c7f2",
+      "webp_entries_reported": 16192,
+      "zip_integrity_reported": "PASS",
+      "independently_ingested": false,
+      "image_rows": null
+    }
+  },
+  "synthetic_demo_only": {
+    "notice": "Generated fixture ZIPs use matching basenames for importer tests. These rows do not describe original PMC files.",
+    "report": {
+      "images": 4,
+      "rejected": 0,
+      "repeated_payloads": 0,
+      "missing_figure_id": 0,
+      "cases": 4,
+      "no_mapping": 0,
+      "missing_caption": 0,
+      "unmatched_references": 0,
+      "candidate_articles": 4,
+      "orphans": null,
+      "statuses": {
+        "linked": 4
+      },
+      "archives": {
+        "PMC3.zip": {
+          "sha256": "9a6fa4896792111d8ab93839cafe7732e8bca261167582931ab0f953f5f51b10",
+          "audit_match": false,
+          "webp_entries": 4,
+          "selected": 4,
+          "other_files": 0
+        }
+      },
+      "per_folder": 0,
+      "all_cases_read": true,
+      "companion_sha256": "3908373c4e81ddc708afd32ce86cde79f28658e2c3ce94f66e731f7786f4958b",
+      "declared_complete": false,
+      "model": "all-MiniLM-L6-v2:53aa51172d14:1",
+      "passages": 4
+    },
+    "images": [
+      {
+        "id": 1,
+        "archive": "PMC3.zip",
+        "ordinal": 0,
+        "path": "PMC3/PMC30/PMC300001_demo1_undivided_1_1.webp",
+        "article": "PMC300001",
+        "figure": "demo1",
+        "panel": "undivided",
+        "digest": "37185f0f1d9fdf108ae0b524994f63a06336ce86aa1bb86242673a923a7c7c40",
+        "width": 480,
+        "height": 256,
+        "status": "linked",
+        "case_id": "airway",
+        "reference": "Figure 1",
+        "caption": "Synthetic illustration with 1 circular marker(s).",
+        "type": "Illustration",
+        "subtype": "Geometric marker",
+        "region": null
+      },
+      {
+        "id": 2,
+        "archive": "PMC3.zip",
+        "ordinal": 1,
+        "path": "PMC3/PMC30/PMC300002_demo2_undivided_1_1.webp",
+        "article": "PMC300002",
+        "figure": "demo2",
+        "panel": "undivided",
+        "digest": "80f10efb2ae346461154dcdf5aff0c1ce9554721c966d84b38cc2dc3222d6c5b",
+        "width": 480,
+        "height": 256,
+        "status": "linked",
+        "case_id": "abdomen",
+        "reference": "Figure 2",
+        "caption": "Synthetic illustration with 2 circular marker(s).",
+        "type": "Illustration",
+        "subtype": "Geometric marker",
+        "region": null
+      },
+      {
+        "id": 3,
+        "archive": "PMC3.zip",
+        "ordinal": 2,
+        "path": "PMC3/PMC30/PMC300003_demo3_undivided_1_1.webp",
+        "article": "PMC300003",
+        "figure": "demo3",
+        "panel": "undivided",
+        "digest": "ed14a464a80e64ac2d505268c940d5c9171ad093bae29f0efed2bd6d5017f09a",
+        "width": 480,
+        "height": 256,
+        "status": "linked",
+        "case_id": "glucose",
+        "reference": "Figure 3",
+        "caption": "Synthetic illustration with 3 circular marker(s).",
+        "type": "Illustration",
+        "subtype": "Geometric marker",
+        "region": null
+      },
+      {
+        "id": 4,
+        "archive": "PMC3.zip",
+        "ordinal": 3,
+        "path": "PMC3/PMC30/PMC300004_demo4_undivided_1_1.webp",
+        "article": "PMC300004",
+        "figure": "demo4",
+        "panel": "undivided",
+        "digest": "38faf97c898db83cd735828cde972de514650d48e6ba512ce3d942d22e8ee08c",
+        "width": 480,
+        "height": 256,
+        "status": "linked",
+        "case_id": "joint",
+        "reference": "Figure 4",
+        "caption": "Synthetic illustration with 4 circular marker(s).",
+        "type": "Illustration",
+        "subtype": "Geometric marker",
+        "region": null
+      }
+    ]
+  }
+}
